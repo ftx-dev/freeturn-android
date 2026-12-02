@@ -60,4 +60,5 @@
 - **[@alexmac6574](https://github.com/alexmac6574)** - форк ядра [vk-turn-proxy](https://github.com/alexmac6574/vk-turn-proxy)
 - **[@cacggghp](https://github.com/cacggghp)** - оригинальное [vk-turn-proxy](https://github.com/cacggghp/vk-turn-proxy)
 - **[@MYSOREZ](https://github.com/MYSOREZ)** - оригинальный Android-клиент [vk-turn-proxy-android](https://github.com/MYSOREZ/vk-turn-proxy-android)
+- **[@1984Enjoyer](https://github.com/1984Enjoyer)** - огромный вклад в проект
 - **[xjasonlyu/tun2socks](https://github.com/xjasonlyu/tun2socks)** и **[Shizuku](https://github.com/RikkaApps/Shizuku)**
