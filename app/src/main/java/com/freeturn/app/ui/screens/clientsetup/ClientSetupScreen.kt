@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -45,8 +46,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freeturn.app.R
 import com.freeturn.app.data.config.ClientConfig
 import com.freeturn.app.data.config.Provider
+import com.freeturn.app.data.config.VkLinkMode
+import com.freeturn.app.data.config.savedCallLinks
 import com.freeturn.app.ui.util.HapticUtil
+import com.freeturn.app.ui.components.SettingsCard
 import com.freeturn.app.ui.components.SettingsContentMaxWidth
+import com.freeturn.app.ui.components.VkLinksEditor
 import com.freeturn.app.ui.theme.Spacing
 import com.freeturn.app.viewmodel.server.ServerViewModel
 import com.freeturn.app.viewmodel.server.ServerConfigViewModel
@@ -85,7 +90,9 @@ fun ClientSetupScreen(
     // remember (не rememberSaveable), чтобы не восстанавливать stale-поля из bundle.
     val fieldsKey = serverId ?: snapshot.activeId
     var serverAddress by remember(fieldsKey) { mutableStateOf(saved.serverAddress) }
-    var callLink       by remember(fieldsKey) { mutableStateOf(saved.callLink) }
+    var callLinks by remember(fieldsKey) { mutableStateOf(saved.savedCallLinks()) }
+    var linkMode by remember(fieldsKey) { mutableStateOf(saved.linkMode) }
+    var parallelLimit by remember(fieldsKey) { mutableIntStateOf(saved.parallelLinkLimit) }
     var threads      by remember(fieldsKey) { mutableFloatStateOf(saved.threads.toFloat()) }
     var streamsPerCred by remember(fieldsKey) { mutableFloatStateOf(saved.streamsPerCred.toFloat()) }
     var localPort    by remember(fieldsKey) { mutableStateOf(saved.localPort) }
@@ -98,7 +105,9 @@ fun ClientSetupScreen(
     LaunchedEffect(fieldsKey, saved) {
         if (fieldsDirty) return@LaunchedEffect
         serverAddress = saved.serverAddress
-        callLink = saved.callLink
+        callLinks = saved.savedCallLinks()
+        linkMode = saved.linkMode
+        parallelLimit = saved.parallelLinkLimit
         threads = saved.threads.toFloat()
         streamsPerCred = saved.streamsPerCred.toFloat()
         localPort = saved.localPort
@@ -116,10 +125,14 @@ fun ClientSetupScreen(
     }
 
     fun persistFields() {
+        val cleaned = callLinks.map { it.trim() }.filter { it.isNotEmpty() }
         clientEdit { current ->
             current.copy(
                 serverAddress = serverAddress.trim(),
-                callLink        = callLink.trim(),
+                callLink = cleaned.firstOrNull().orEmpty(),
+                callLinks = cleaned,
+                linkMode = VkLinkMode.normalize(linkMode),
+                parallelLinkLimit = parallelLimit.coerceAtLeast(1),
                 threads       = threads.roundToInt(),
                 streamsPerCred = streamsPerCred.roundToInt(),
                 localPort     = localPort.trim(),
@@ -131,7 +144,7 @@ fun ClientSetupScreen(
 
     var pendingSave by remember(fieldsKey) { mutableStateOf(false) }
     LaunchedEffect(
-        fieldsKey, serverAddress, callLink, threads, streamsPerCred, localPort, magicTurn, customDns
+        fieldsKey, serverAddress, callLinks, linkMode, parallelLimit, threads, streamsPerCred, localPort, magicTurn, customDns
     ) {
         if (!fieldsDirty) return@LaunchedEffect
         pendingSave = true
@@ -184,13 +197,27 @@ fun ClientSetupScreen(
                 ConnectionCard(
                     serverAddress = serverAddress,
                     onServerAddress = { serverAddress = it; fieldsDirty = true },
-                    showCallLink = saved.provider == Provider.RELAY,
-                    callLink = callLink,
-                    onCallLink = { callLink = it; fieldsDirty = true },
+                    showCallLink = false,
+                    callLink = "",
+                    onCallLink = {},
                     localPort = localPort,
                     onLocalPort = { localPort = it; fieldsDirty = true },
                     privacyMode = privacyMode
                 )
+
+                if (saved.provider == Provider.RELAY) {
+                    SettingsCard {
+                        VkLinksEditor(
+                            links = callLinks,
+                            mode = linkMode,
+                            parallelLimit = parallelLimit,
+                            privacyMode = privacyMode,
+                            onLinks = { callLinks = it; fieldsDirty = true },
+                            onMode = { linkMode = it; fieldsDirty = true },
+                            onParallelLimit = { parallelLimit = it; fieldsDirty = true },
+                        )
+                    }
+                }
 
                 // В direct поток всегда один (toCoreJson) - настраивать нечего.
                 if (saved.provider == Provider.RELAY) {
@@ -217,16 +244,11 @@ fun ClientSetupScreen(
                     onUseCarrierDns = { v -> clientEdit { it.copy(useCarrierDns = v) } }
                 )
 
-                // Транспорт до реле, captcha и свой TURN - всё про relay; direct их игнорирует.
+                // Транспорт до реле и свой TURN - всё про relay; direct их игнорирует.
                 if (saved.provider == Provider.RELAY) {
                     AdvancedSection(
                         useUdp = saved.useUdp,
                         onUseUdp = { v -> clientEdit { it.copy(useUdp = v) } },
-                        manualCaptcha = saved.manualCaptcha,
-                        onManualCaptcha = { v ->
-                            clientEdit { it.copy(manualCaptcha = v) }
-                            if (v) settingsViewModel.setAdvancedCaptcha(false)
-                        },
                         magicSwitch = saved.magicSwitch,
                         onMagicSwitch = { v -> clientEdit { it.copy(magicSwitch = v) } },
                         magicTurn = magicTurn,

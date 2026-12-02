@@ -2,6 +2,7 @@ package com.freeturn.app.data.config
 
 import com.freeturn.app.data.server.ServerOpts
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -40,12 +41,24 @@ class CoreConfigJsonTest {
         Json.parseToJsonElement(cfg.toCoreJson(srv, carrierDns)).jsonObject
 
     @Test
-    fun vkCookieIsOmittedUntilSignedIn() {
-        assertFalse(parse(base)["vk"]!!.jsonObject.containsKey("cookie"))
-        val signed = Json.parseToJsonElement(
-            base.toCoreJson(ServerOpts(), vkCookie = "remixsid=sid; p=tok")
-        ).jsonObject["vk"]!!.jsonObject
-        assertEquals("remixsid=sid; p=tok", signed["cookie"]!!.jsonPrimitive.content)
+    fun vkSectionHasNoSessionFields() {
+        val vk = parse(base)["vk"]!!.jsonObject
+        assertEquals(setOf("links", "streamsPerCred", "platform"), vk.keys)
+        assertFalse(vk.containsKey("cookie"))
+        assertFalse(vk.containsKey("manualCaptcha"))
+    }
+
+    @Test
+    fun linkModesSelectWhatTheCoreReceives() {
+        val links = listOf("https://vk.ru/call/a", "https://vk.ru/call/b", "https://vk.ru/call/c")
+        assertEquals(listOf(links[0]), linksSentToCore(links, VkLinkMode.SINGLE, 3, 0))
+        assertEquals(links.take(2), linksSentToCore(links, VkLinkMode.PARALLEL, 2, 0))
+        assertEquals(listOf(links[0]), linksSentToCore(links, VkLinkMode.PARALLEL, 0, 0))
+        assertEquals(listOf(links[1]), linksSentToCore(links, VkLinkMode.FALLBACK, 3, 1))
+        assertEquals(listOf(links[2]), linksSentToCore(links, VkLinkMode.FALLBACK, 3, 9))
+        val cfg = base.copy(callLink = "", callLinks = links, linkMode = VkLinkMode.PARALLEL, parallelLinkLimit = 2)
+        val sent = Json.parseToJsonElement(cfg.toCoreJson(ServerOpts())).jsonObject["vk"]!!.jsonObject
+        assertEquals(2, sent["links"]!!.jsonArray.size)
     }
 
     @Test
@@ -214,6 +227,13 @@ class CoreConfigJsonTest {
 
         val on = parse(base.copy(magicSwitch = true, magicTurn = "turn.example:3478"))["turn"]!!.jsonObject
         assertEquals("turn.example:3478", on["host"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun vkBlockMatchesCoreSchemaWithoutCaptchaFields() {
+        val vk = parse(base)["vk"]!!.jsonObject
+        assertEquals(setOf("links", "streamsPerCred", "platform"), vk.keys)
+        assertEquals(CoreConfigJson.PLATFORM_MOBILE, vk["platform"]!!.jsonPrimitive.content)
     }
 
     @Test

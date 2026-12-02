@@ -18,6 +18,7 @@ import com.freeturn.app.data.server.Server
 import com.freeturn.app.data.server.ServerJson
 import com.freeturn.app.data.server.ServerOpts
 import com.freeturn.app.data.server.ServersSnapshot
+import com.freeturn.app.domain.proxy.VkAccountProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,7 +49,6 @@ class AppPreferences(context: Context) {
         private val V5_SETUP_NOTICE_PENDING = booleanPreferencesKey("v5_setup_notice_pending")
         val DYNAMIC_THEME = booleanPreferencesKey("dynamic_theme")
         val NERD_MODE = booleanPreferencesKey("nerd_mode")
-        val ADVANCED_CAPTCHA = booleanPreferencesKey("advanced_captcha")
         val PRIVACY_MODE = booleanPreferencesKey("privacy_mode")
         val SEASONAL_DECOR = booleanPreferencesKey("seasonal_decor")
         val TG_SUBSCRIBE_SHOWN = booleanPreferencesKey("tg_subscribe_shown")
@@ -72,8 +72,13 @@ class AppPreferences(context: Context) {
         val OWN_CLIENT_ID = stringPreferencesKey("own_client_id")
         val PROXY_DESIRED = booleanPreferencesKey("proxy_desired")
         val AUTO_CONNECT = booleanPreferencesKey("auto_connect")
+        val NOTIFICATION_SPEED = booleanPreferencesKey("notification_speed")
         val CLEAN_EXIT = booleanPreferencesKey("clean_exit")
         val REPORTED_PROCESS_EXITS = stringSetPreferencesKey("reported_process_exits")
+        val VK_ACCOUNT_NAME = stringPreferencesKey("vk_account_name")
+        val VK_ACCOUNT_SCREEN_NAME = stringPreferencesKey("vk_account_screen_name")
+        val VK_ACCOUNT_USER_ID = longPreferencesKey("vk_account_user_id")
+        val VK_ACCOUNT_AVATAR_PATH = stringPreferencesKey("vk_account_avatar_path")
     }
 
     // Намерение пользователя переживает смерть процесса, поэтому пишется своим scope:
@@ -193,8 +198,6 @@ class AppPreferences(context: Context) {
 
     val nerdModeFlow: Flow<Boolean> = prefFlow { prefs -> prefs[NERD_MODE] ?: true }
 
-    val advancedCaptchaFlow: Flow<Boolean> = prefFlow { prefs -> prefs[ADVANCED_CAPTCHA] ?: true } // FreeTurnX: включено по умолчанию
-
     val privacyModeFlow: Flow<Boolean> = prefFlow { prefs -> prefs[PRIVACY_MODE] ?: false }
 
     // Сезонное оформление главного экрана. По умолчанию включено: это часть облика
@@ -241,6 +244,41 @@ class AppPreferences(context: Context) {
     // переживает и смерть процесса, и перезагрузку, поэтому без явного согласия открытие
     // приложения поднимало VPN, которого пользователь не просил (и отбирало tun у чужого).
     val autoConnectFlow: Flow<Boolean> = prefFlow { prefs -> prefs[AUTO_CONNECT] ?: false }
+
+    // Показ скорости и трафика в постоянном уведомлении. По умолчанию выключен:
+    // без него сервис не опрашивает счётчики и не перерисовывает нотификацию каждые 2 с.
+    val notificationSpeedFlow: Flow<Boolean> = prefFlow { prefs -> prefs[NOTIFICATION_SPEED] ?: false }
+
+    val vkAccountProfileFlow: Flow<VkAccountProfile> = prefFlow { prefs ->
+        VkAccountProfile(
+            displayName = prefs[VK_ACCOUNT_NAME].orEmpty(),
+            screenName = prefs[VK_ACCOUNT_SCREEN_NAME].orEmpty(),
+            userId = prefs[VK_ACCOUNT_USER_ID] ?: 0L,
+            avatarPath = prefs[VK_ACCOUNT_AVATAR_PATH].orEmpty(),
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setVkAccountProfile(profile: VkAccountProfile) {
+        context.dataStore.edit { prefs ->
+            prefs[VK_ACCOUNT_NAME] = profile.displayName
+            prefs[VK_ACCOUNT_SCREEN_NAME] = profile.screenName
+            prefs[VK_ACCOUNT_USER_ID] = profile.userId
+            if (profile.avatarPath.isNotBlank()) {
+                prefs[VK_ACCOUNT_AVATAR_PATH] = profile.avatarPath
+            } else {
+                prefs.remove(VK_ACCOUNT_AVATAR_PATH)
+            }
+        }
+    }
+
+    suspend fun clearVkAccountProfile() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(VK_ACCOUNT_NAME)
+            prefs.remove(VK_ACCOUNT_SCREEN_NAME)
+            prefs.remove(VK_ACCOUNT_USER_ID)
+            prefs.remove(VK_ACCOUNT_AVATAR_PATH)
+        }
+    }
 
     /** Не suspend: зовётся с путей, где вызывающий вот-вот умрёт (см. [desiredScope]). */
     fun setProxyDesired(desired: Boolean) {
@@ -389,10 +427,6 @@ class AppPreferences(context: Context) {
         context.dataStore.edit { prefs -> prefs[NERD_MODE] = enabled }
     }
 
-    suspend fun setAdvancedCaptcha(enabled: Boolean) {
-        context.dataStore.edit { prefs -> prefs[ADVANCED_CAPTCHA] = enabled }
-    }
-
     suspend fun setPrivacyMode(enabled: Boolean) {
         context.dataStore.edit { prefs -> prefs[PRIVACY_MODE] = enabled }
     }
@@ -407,6 +441,10 @@ class AppPreferences(context: Context) {
 
     suspend fun setAutoConnect(enabled: Boolean) {
         context.dataStore.edit { it[AUTO_CONNECT] = enabled }
+    }
+
+    suspend fun setNotificationSpeed(enabled: Boolean) {
+        context.dataStore.edit { it[NOTIFICATION_SPEED] = enabled }
     }
 
     suspend fun setHotspotProxyEnabled(enabled: Boolean) {
@@ -486,6 +524,7 @@ class AppPreferences(context: Context) {
             seasonalDecor = seasonalDecorFlow.first(),
             restartServerOnSwitch = restartServerOnSwitchFlow.first(),
             autoConnect = autoConnectFlow.first(),
+            notificationSpeed = notificationSpeedFlow.first(),
             hotspotProxy = hotspotProxyEnabledFlow.first(),
             suppressUpdatePrompt = suppressUpdatePromptFlow.first(),
             suppressTgPrompt = suppressTgPromptFlow.first(),
@@ -519,6 +558,7 @@ class AppPreferences(context: Context) {
             prefs[SEASONAL_DECOR] = data.seasonalDecor
             prefs[RESTART_SERVER_ON_SWITCH] = data.restartServerOnSwitch
             prefs[AUTO_CONNECT] = data.autoConnect
+            prefs[NOTIFICATION_SPEED] = data.notificationSpeed
             prefs[HOTSPOT_PROXY] = data.hotspotProxy
             prefs[SUPPRESS_UPDATE_PROMPT] = data.suppressUpdatePrompt
             prefs[SUPPRESS_TG_PROMPT] = data.suppressTgPrompt

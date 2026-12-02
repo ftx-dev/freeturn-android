@@ -1,5 +1,7 @@
 package com.freeturn.app.service
 
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,9 +25,10 @@ import com.freeturn.app.data.AppPreferences
 import com.freeturn.app.data.CoreCommand
 import com.freeturn.app.data.config.ClientConfig
 import com.freeturn.app.data.config.Provider
+import com.freeturn.app.data.config.VkLinkMode
 import com.freeturn.app.data.config.coreDnsServers
+import com.freeturn.app.data.config.savedCallLinks
 import com.freeturn.app.data.config.toCoreJson
-import com.freeturn.app.data.vk.VkAccountStore
 import com.freeturn.app.data.server.ServerOpts
 import com.freeturn.app.domain.proxy.LogLevel
 import com.freeturn.app.domain.proxy.ProxyEngine
@@ -34,7 +37,6 @@ import com.freeturn.app.domain.proxy.ProxyStore
 import com.freeturn.app.domain.proxy.SocketProtector
 import com.freeturn.app.domain.proxy.Socks5Server
 import com.freeturn.app.domain.proxy.TunHandle
-import com.freeturn.app.ui.screens.captcha.AutomaticCaptchaWebViewHostController
 import com.freeturn.app.tether.ShizukuTether
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +95,7 @@ class ProxyService : VpnService() {
     private val stopping = AtomicBoolean(false)
     // Заявка ядру на текущую сессию: гасим по ней именно свою, а не следующую.
     @Volatile private var session = 0L
+    private var fallbackIndex = 0
     // Гасимся всегда по последнему startId: свежий START делает остановку неактуальной.
     @Volatile private var lastStartId = 0
 
@@ -168,7 +171,8 @@ class ProxyService : VpnService() {
 
         // START - всегда свежая сессия (настройки могли поменяться); пустой intent -
         // возврат после sticky-рестарта, там поднимаем, только если ядро не живёт.
-        if (intent?.action == ProxyActions.START || !engine.isRunning) {
+            if (intent?.action == ProxyActions.START || !engine.isRunning) {
+            if (intent?.action == ProxyActions.START) fallbackIndex = 0
             val previous = session
             val next = engine.newSession()
             session = next
@@ -216,7 +220,7 @@ class ProxyService : VpnService() {
         val startReason = if (fresh) "команда START" else "возврат сервиса"
         log.add("Сессия $session: запуск ($startReason), pid=${android.os.Process.myPid()}")
 
-        if (cfg.serverAddress.isBlank() || (cfg.provider == Provider.RELAY && cfg.callLink.isBlank())) {
+        if (cfg.serverAddress.isBlank() || (cfg.provider == Provider.RELAY && cfg.savedCallLinks().isEmpty())) {
             fail(getString(R.string.proxy_error_not_configured))
             return
         }
@@ -389,8 +393,7 @@ class ProxyService : VpnService() {
         srv = opts,
         carrierDns = if (cfg.useCarrierDns) network.physicalDnsServers() else null,
         ownClientId = prefs.ownClientId(),
-        advancedCaptchaEnabled = prefs.advancedCaptchaFlow.first(),
-        vkCookie = VkAccountStore(this).usableHeader().orEmpty(),
+        fallbackIndex = fallbackIndex,
     )
 
     private fun onNetworkHandover() {
@@ -408,14 +411,27 @@ class ProxyService : VpnService() {
         withCoreDns { session, dns -> engine.setDnsServers(session, dns) }
     }
 
-    // No polling while the screen is off.
+    // Не опрашиваем счётчики, пока экран выключен или показ скорости в шторке отключён.
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun observeTraffic() {
-        applicationContext.screenOnFlow()
-            .flatMapLatest { on ->
-                if (on) engine.traffic.stats(store.status) else emptyFlow()
+        combine(
+            applicationContext.screenOnFlow(),
+            prefs.notificationSpeedFlow,
+        ) { screenOn, showSpeed -> screenOn to showSpeed }
+            .distinctUntilChanged()
+            .flatMapLatest { (screenOn, showSpeed) ->
+                if (!showSpeed) {
+                    if (!stopping.get()) notifier.clearTraffic()
+                    emptyFlow()
+                } else if (screenOn) {
+                    engine.traffic.stats(store.status)
+                } else {
+                    emptyFlow()
+                }
             }
-            .collect { notifier.updateTraffic(it) }
+            .collect { stats ->
+                if (!stopping.get()) notifier.updateTraffic(stats)
+            }
     }
 
     private fun withCoreDns(apply: (session: Long, dns: String) -> Unit) {
@@ -427,19 +443,9 @@ class ProxyService : VpnService() {
         }
     }
 
-    /** Окно автоматической капчи открыто: сбрасывать его нужно только на переходе, не на каждый статус. */
-    private var autoCaptchaActive = false
-
     /** Нотификация ведётся тем же состоянием, что видит UI. */
     private suspend fun observeStatus() {
         store.status.collect { status ->
-            if (status.captchaUrl.isNotBlank() && !status.captchaManual) {
-                AutomaticCaptchaWebViewHostController.show(this@ProxyService, status.captchaUrl, status.captchaId)
-                autoCaptchaActive = true
-            } else if (autoCaptchaActive) {
-                autoCaptchaActive = false
-                AutomaticCaptchaWebViewHostController.clear()
-            }
             // После решения об остановке молчим: нотификация уже снята.
             if (stopping.get()) return@collect
             notifier.update(status, tunnelMode, provider)
@@ -449,6 +455,20 @@ class ProxyService : VpnService() {
     private suspend fun observeCoreErrors() {
         store.coreErrors.collect { error ->
             if (!isCurrent(error.session)) return@collect
+            val cfg = prefs.effectiveClient(prefs.activeServerFlow.first())
+            val links = cfg.savedCallLinks()
+            if (cfg.linkMode == VkLinkMode.FALLBACK && fallbackIndex + 1 < links.size) {
+                fallbackIndex++
+                log.add("Ссылка не ответила (${fallbackIndex}/${links.size}), берём следующую")
+                val previous = session
+                val next = engine.newSession()
+                session = next
+                engine.stop(previous)
+                if (!isCurrent(next)) return@collect
+                releaseSessionOf(next)
+                startSession(next, fresh = false)
+                return@collect
+            }
             shutdown("ошибка ядра: ${error.message}")
             stopSelf(lastStartId)
         }
@@ -541,8 +561,7 @@ class ProxyService : VpnService() {
     @Synchronized
     private fun teardown(reason: String) {
         val session = this.session
-        notifier.cancelCaptcha()
-        AutomaticCaptchaWebViewHostController.clear()
+        notifier.cancelAuthAlert()
         // Причина обязательна: по логу после гибернации надо отличать команду пользователя
         // от ошибки ядра и от отзыва VPN системой.
         log.add("Сессия $session: остановка ($reason)")
@@ -607,7 +626,10 @@ class ProxyService : VpnService() {
         super.onDestroy()
         shutdown("сервис уничтожен")
         // Регистрация могла не состояться, если onCreate упал раньше.
-        runCatching { unregisterReceiver(screenOn) }
+        try {
+            unregisterReceiver(screenOn)
+        } catch (_: Exception) {
+        }
         scope.cancel()
     }
 

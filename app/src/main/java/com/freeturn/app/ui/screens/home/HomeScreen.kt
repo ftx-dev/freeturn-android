@@ -5,6 +5,11 @@
 
 package com.freeturn.app.ui.screens.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.heightIn
 import android.content.Intent
 import android.net.VpnService
@@ -27,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +45,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freeturn.app.data.config.Provider
 import com.freeturn.app.data.config.SplitTunnelMode
+import com.freeturn.app.data.config.savedCallLinks
+import com.freeturn.app.domain.proxy.ProxyPhase
 import com.freeturn.app.ui.components.SettingsContentMaxWidth
-import com.freeturn.app.ui.util.HapticUtil
 import com.freeturn.app.ui.screens.splittunnel.SplitTunnelModal
+import com.freeturn.app.ui.screens.vkauth.VkAuthPromptBanner
+import com.freeturn.app.ui.theme.LocalReducedMotion
+import com.freeturn.app.ui.util.HapticUtil
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
+import com.freeturn.app.viewmodel.proxy.VkAuthViewModel
 import com.freeturn.app.viewmodel.server.ServerConfigViewModel
 import com.freeturn.app.viewmodel.settings.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -54,11 +65,13 @@ fun HomeScreen(
     settingsViewModel: SettingsViewModel,
     serverConfigViewModel: ServerConfigViewModel,
     proxyViewModel: ProxyViewModel,
+    vkAuthViewModel: VkAuthViewModel,
     onOpenServerSettings: (String) -> Unit,
     onAddServer: () -> Unit
 ) {
     val context = LocalContext.current
     val status by proxyViewModel.status.collectAsStateWithLifecycle()
+    val vkAuth by vkAuthViewModel.state.collectAsStateWithLifecycle()
     val traffic by proxyViewModel.traffic.collectAsStateWithLifecycle()
     val ping by proxyViewModel.ping.collectAsStateWithLifecycle()
     val uptimeText = rememberProxyUptime(status.connectedSince)
@@ -102,6 +115,12 @@ fun HomeScreen(
         proxyViewModel.start()
     }
 
+    LaunchedEffect(Unit) {
+        vkAuthViewModel.startAfterAuth.collect {
+            startProxyWithTunnel()
+        }
+    }
+
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
 
     // Без серверов: Scaffold с приглашением добавить. Не загружен: пустое тело.
@@ -133,7 +152,13 @@ fun HomeScreen(
                     snapshot = serversSnapshot,
                     privacyMode = privacyMode,
                     callLink = clientConfig.callLink,
+                    callLinks = clientConfig.savedCallLinks(),
+                    linkMode = clientConfig.linkMode,
+                    parallelLinkLimit = clientConfig.parallelLinkLimit,
                     providerLocked = status.busy,
+                    vkSessionActive = vkAuth.sessionActive,
+                    vkDisplayName = vkAuth.profile.displayName,
+                    vkAvatarPath = vkAuth.profile.avatarPath,
                     onApplyServer = { id ->
                         serverConfigViewModel.applyServer(id)
                         scope.launch { sheetScaffoldState.bottomSheetState.partialExpand() }
@@ -143,8 +168,18 @@ fun HomeScreen(
                         scope.launch { sheetScaffoldState.bottomSheetState.partialExpand() }
                         onOpenServerSettings(id)
                     },
-                    onSaveCallLink = { serverConfigViewModel.setActiveCallLink(it) },
-                    onSetProvider = { serverConfigViewModel.setActiveProvider(it) }
+                    onSaveCallLinks = { links, mode, limit ->
+                        serverConfigViewModel.setActiveCallLinks(links, mode, limit)
+                    },
+                    onGenerateLink = {
+                        scope.launch { sheetScaffoldState.bottomSheetState.partialExpand() }
+                        vkAuthViewModel.generateCallLink()
+                    },
+                    onSetProvider = { serverConfigViewModel.setActiveProvider(it) },
+                    onOpenVkAccount = {
+                        scope.launch { sheetScaffoldState.bottomSheetState.partialExpand() }
+                        vkAuthViewModel.openAccountSheet()
+                    }
                 )
             },
             snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -167,10 +202,13 @@ fun HomeScreen(
                         decorEnabled = seasonalDecor,
                         season = season,
                         onToggle = {
-                            // Любая непокоящаяся фаза (включая капчу и старт) - остановка.
+                            // Любая непокоящаяся фаза (включая ожидание входа и старт) - остановка.
                             if (status.busy) {
                                 HapticUtil.perform(context, HapticUtil.Pattern.TOGGLE_OFF)
                                 proxyViewModel.stop()
+                            } else if (clientConfig.provider == Provider.RELAY && !vkAuth.sessionActive) {
+                                HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                                vkAuthViewModel.openWebLogin(startProxyOnSuccess = true)
                             } else {
                                 HapticUtil.perform(context, HapticUtil.Pattern.TOGGLE_ON)
                                 startProxyWithTunnel()
@@ -178,14 +216,42 @@ fun HomeScreen(
                         }
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val reducedMotion = LocalReducedMotion.current
+                        val showVkBanner = clientConfig.provider == Provider.RELAY &&
+                            (!vkAuth.sessionActive || status.phase == ProxyPhase.AuthRequired)
+                        AnimatedVisibility(
+                            visible = showVkBanner,
+                            enter = if (reducedMotion) androidx.compose.animation.EnterTransition.None
+                            else fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                            exit = if (reducedMotion) androidx.compose.animation.ExitTransition.None
+                            else fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+                        ) {
+                            VkAuthPromptBanner(
+                                expired = status.phase == ProxyPhase.AuthRequired,
+                                onSignIn = {
+                                    vkAuthViewModel.openWebLogin(startProxyOnSuccess = !status.busy)
+                                },
+                                modifier = Modifier.padding(top = Spacing.md)
+                            )
+                        }
                         ConnectionStatsCard(
                             status = status,
                             traffic = traffic,
                             ping = ping,
                             onPingClick = proxyViewModel::refreshPing,
+                            onPingOutside = {
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(com.freeturn.app.R.string.ping_outside)
+                                    )
+                                }
+                            },
                             modifier = Modifier
-                                .heightIn(min = StatsCardMinHeight)
                                 .padding(top = Spacing.lg)
+                                .heightIn(min = StatsCardMinHeight)
                         )
                         if (clientConfig.wireGuardActive) {
                             SplitTunnelChip(

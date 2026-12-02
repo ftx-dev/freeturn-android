@@ -12,19 +12,18 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
@@ -32,9 +31,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,10 +40,11 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +59,7 @@ import com.freeturn.app.R
 import com.freeturn.app.ui.components.ChoiceOption
 import com.freeturn.app.ui.components.ConnectedChoiceRow
 import com.freeturn.app.ui.components.SettingsEntryRow
+import com.freeturn.app.ui.components.VkLinksEditor
 import com.freeturn.app.ui.components.providerIcon
 import com.freeturn.app.ui.components.providerLabel
 import com.freeturn.app.ui.theme.LocalReducedMotion
@@ -69,8 +67,10 @@ import com.freeturn.app.ui.util.HapticUtil
 import com.freeturn.app.data.config.Provider
 import com.freeturn.app.data.server.ServersSnapshot
 import com.freeturn.app.ui.components.ServerRow
+import com.freeturn.app.ui.components.SettingsGroup
 import com.freeturn.app.ui.components.settingsItemShape
-import com.freeturn.app.ui.util.pasteFromClipboard
+import com.freeturn.app.ui.screens.vkauth.rememberVkAvatarBitmap
+import com.freeturn.app.ui.theme.extendedColorScheme
 import com.freeturn.app.ui.util.redact
 import com.freeturn.app.ui.theme.Spacing
 
@@ -79,12 +79,20 @@ internal fun ServersSheetContent(
     snapshot: ServersSnapshot,
     privacyMode: Boolean = false,
     callLink: String = "",
+    callLinks: List<String> = emptyList(),
+    linkMode: String = com.freeturn.app.data.config.VkLinkMode.SINGLE,
+    parallelLinkLimit: Int = 1,
     // Прокси запущен - провайдер и ссылку не меняем (иначе реконнект).
     providerLocked: Boolean = false,
+    vkSessionActive: Boolean = false,
+    vkDisplayName: String = "",
+    vkAvatarPath: String = "",
     onApplyServer: (String) -> Unit = {},
     onOpenServerSettings: (String) -> Unit = {},
-    onSaveCallLink: (String) -> Unit = {},
-    onSetProvider: (String) -> Unit = {}
+    onSaveCallLinks: (List<String>, String, Int) -> Unit = { _, _, _ -> },
+    onGenerateLink: () -> Unit = {},
+    onSetProvider: (String) -> Unit = {},
+    onOpenVkAccount: () -> Unit = {}
 ) {
     val active = snapshot.active
     val providerEditable = active != null && !providerLocked
@@ -139,9 +147,14 @@ internal fun ServersSheetContent(
             current = active?.client?.provider ?: Provider.RELAY,
             editable = providerEditable,
             showLockHint = active != null && providerLocked,
-            callLink = callLink,
+            canGenerate = vkSessionActive && callLinks.none { it.isNotBlank() },
+            onGenerateLink = onGenerateLink,
+            vkSessionActive = vkSessionActive,
+            vkDisplayName = vkDisplayName,
+            vkAvatarPath = vkAvatarPath,
             onProvider = onSetProvider,
             onEditCallLink = { showCallLinkDialog = true },
+            onOpenVkAccount = onOpenVkAccount,
             modifier = Modifier.padding(horizontal = Spacing.lg)
         )
 
@@ -189,25 +202,37 @@ internal fun ServersSheetContent(
 
     if (showCallLinkDialog) {
         CallLinkDialog(
-            initial = callLink,
-            onSave = { showCallLinkDialog = false; onSaveCallLink(it) },
+            links = callLinks.ifEmpty { listOf(callLink) },
+            mode = linkMode,
+            parallelLimit = parallelLinkLimit,
+            onSave = { links, mode, limit ->
+                showCallLinkDialog = false
+                onSaveCallLinks(links, mode, limit)
+            },
             onDismiss = { showCallLinkDialog = false }
         )
     }
 }
 
-/** Провайдер активного сервера и ссылка звонка под ним (только relay). */
+/** Провайдер активного сервера, ссылка звонка и статус аккаунта VK (только relay). */
 @Composable
 private fun ProviderPicker(
     current: String,
     editable: Boolean,
     showLockHint: Boolean,
-    callLink: String,
+    canGenerate: Boolean,
+    onGenerateLink: () -> Unit,
+    vkSessionActive: Boolean,
+    vkDisplayName: String,
+    vkAvatarPath: String,
     onProvider: (String) -> Unit,
     onEditCallLink: () -> Unit,
+    onOpenVkAccount: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = LocalReducedMotion.current
+    val extended = MaterialTheme.extendedColorScheme
+    val vkAvatar = rememberVkAvatarBitmap(if (vkSessionActive) vkAvatarPath else "")
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         ConnectedChoiceRow(
             options = Provider.VALUES.map { ChoiceOption(it, providerLabel(it), providerIcon(it)) },
@@ -233,17 +258,55 @@ private fun ProviderPicker(
                 else shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
                     fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
         ) {
-            Surface(
-                shape = settingsItemShape(0, 1),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                SettingsEntryRow(
-                    iconRes = R.drawable.link_24px,
-                    title = stringResource(R.string.call_link_label),
-                    trailingRes = if (editable) R.drawable.edit_24px else null,
-                    enabled = editable,
-                    onClick = onEditCallLink
-                )
+            SettingsGroup {
+                val rows = if (canGenerate) 3 else 2
+                Surface(
+                    shape = settingsItemShape(0, rows),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SettingsEntryRow(
+                        iconRes = R.drawable.link_24px,
+                        title = stringResource(R.string.call_link_label),
+                        trailingRes = if (editable) R.drawable.edit_24px else null,
+                        enabled = editable,
+                        onClick = onEditCallLink
+                    )
+                }
+                if (canGenerate) {
+                    Surface(
+                        shape = settingsItemShape(1, rows),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        SettingsEntryRow(
+                            iconRes = R.drawable.wand_24px,
+                            title = stringResource(R.string.vk_generate_link),
+                            onClick = onGenerateLink
+                        )
+                    }
+                }
+                Surface(
+                    shape = settingsItemShape(if (canGenerate) 2 else 1, rows),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SettingsEntryRow(
+                        iconRes = R.drawable.person_24px,
+                        title = stringResource(R.string.vk_account_title),
+                        subtitle = if (vkSessionActive) {
+                            vkDisplayName.ifBlank { stringResource(R.string.vk_account_status_active) }
+                        } else {
+                            stringResource(R.string.vk_account_status_required)
+                        },
+                        iconContainer = if (vkSessionActive) extended.successContainer
+                        else MaterialTheme.colorScheme.tertiaryContainer,
+                        iconTint = if (vkSessionActive) extended.onSuccessContainer
+                        else MaterialTheme.colorScheme.onTertiaryContainer,
+                        iconBitmap = vkAvatar,
+                        onClick = onOpenVkAccount
+                    )
+                }
             }
         }
     }
@@ -251,63 +314,45 @@ private fun ProviderPicker(
 
 @Composable
 private fun CallLinkDialog(
-    initial: String,
-    onSave: (String) -> Unit,
+    links: List<String>,
+    mode: String,
+    parallelLimit: Int,
+    onSave: (List<String>, String, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    var link by rememberSaveable { mutableStateOf(initial) }
+    var editLinks by remember { mutableStateOf(links) }
+    var editMode by remember { mutableStateOf(mode) }
+    var editLimit by remember { mutableIntStateOf(parallelLimit) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(MaterialTheme.colorScheme.primary, MaterialShapes.Sunny.toShape()),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(R.drawable.link_24px),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        },
         title = { Text(stringResource(R.string.call_link_label)) },
         text = {
-            OutlinedTextField(
-                value = link,
-                onValueChange = { link = it },
-                label = { Text(stringResource(R.string.call_link_placeholder)) },
-                supportingText = { Text(stringResource(R.string.call_link_support)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                trailingIcon = {
-                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = {
-                        context.pasteFromClipboard()?.takeIf { it.isNotBlank() }?.let {
-                            link = it.trim()
-                            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                        }
-                    }) {
-                        Icon(
-                            painterResource(R.drawable.content_paste_24px),
-                            contentDescription = stringResource(R.string.paste)
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                VkLinksEditor(
+                    links = editLinks,
+                    mode = editMode,
+                    parallelLimit = editLimit,
+                    privacyMode = false,
+                    onLinks = { editLinks = it },
+                    onMode = { editMode = it },
+                    onParallelLimit = { editLimit = it },
+                )
+            }
         },
         confirmButton = {
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = {
                     HapticUtil.perform(context, HapticUtil.Pattern.SUCCESS)
-                    onSave(link.trim())
+                    onSave(editLinks, editMode, editLimit)
                 },
-                enabled = link.isNotBlank()
+                enabled = editLinks.any { it.isNotBlank() }
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {

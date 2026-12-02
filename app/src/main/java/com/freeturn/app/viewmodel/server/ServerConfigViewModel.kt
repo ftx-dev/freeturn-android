@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freeturn.app.data.AppPreferences
 import com.freeturn.app.data.config.ClientConfig
+import com.freeturn.app.data.config.VkLinkMode
+import com.freeturn.app.data.config.savedCallLinks
 import com.freeturn.app.data.config.KcpProfile
 import com.freeturn.app.data.config.ObfProfile
 import com.freeturn.app.data.server.Server
@@ -113,7 +115,32 @@ class ServerConfigViewModel(
         }
     }
 
-    fun setActiveCallLink(link: String) = updateActiveClient { it.copy(callLink = link.trim()) }
+    fun setActiveCallLinks(links: List<String>, mode: String, parallelLimit: Int) {
+        val cleaned = links.map { it.trim() }.filter { it.isNotEmpty() }
+        updateActiveClient {
+            it.copy(
+                callLink = cleaned.firstOrNull().orEmpty(),
+                callLinks = cleaned,
+                linkMode = VkLinkMode.normalize(mode),
+                parallelLinkLimit = parallelLimit.coerceAtLeast(1),
+            )
+        }
+    }
+
+    /** Одна ссылка заменяет список. В параллели и запасе она становится первой, остальные остаются. */
+    fun applyGeneratedLink(link: String) = updateActiveClient { cfg ->
+        val rest = cfg.savedCallLinks().filter { it != link }
+        val next = if (VkLinkMode.normalize(cfg.linkMode) == VkLinkMode.SINGLE) {
+            listOf(link)
+        } else {
+            listOf(link) + rest
+        }
+        cfg.copy(
+            callLink = link,
+            callLinks = next,
+            parallelLinkLimit = cfg.parallelLinkLimit.coerceAtMost(next.size.coerceAtLeast(1)),
+        )
+    }
 
     fun setActiveProvider(provider: String) = updateActiveClient { it.copy(provider = provider) }
 

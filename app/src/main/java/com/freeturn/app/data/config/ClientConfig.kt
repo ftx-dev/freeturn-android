@@ -1,14 +1,54 @@
 package com.freeturn.app.data.config
 
+object VkLinkMode {
+    const val SINGLE = "single"
+    const val PARALLEL = "parallel"
+    const val FALLBACK = "fallback"
+    val VALUES = listOf(SINGLE, PARALLEL, FALLBACK)
+
+    fun normalize(raw: String): String = if (raw in VALUES) raw else SINGLE
+}
+
+/** Сохранённые ссылки: список, а если его ещё нет — одна старая строка. */
+fun ClientConfig.savedCallLinks(): List<String> {
+    val listed = callLinks.map { it.trim() }.filter { it.isNotEmpty() }
+    if (listed.isNotEmpty()) return listed
+    val one = callLink.trim()
+    return if (one.isEmpty()) emptyList() else listOf(one)
+}
+
+/**
+ * Что уходит в ядро.
+ * Одна ссылка — только первая. Параллельно — не больше лимита и не больше списка.
+ * Запасные — одна ссылка с индексом [fallbackIndex], следующую подставит сервис.
+ */
+fun linksSentToCore(
+    links: List<String>,
+    mode: String,
+    parallelLimit: Int,
+    fallbackIndex: Int,
+): List<String> {
+    if (links.isEmpty()) return listOf("")
+    return when (VkLinkMode.normalize(mode)) {
+        VkLinkMode.PARALLEL -> links.take(parallelLimit.coerceIn(1, links.size))
+        VkLinkMode.FALLBACK -> listOf(links[fallbackIndex.coerceIn(0, links.lastIndex)])
+        else -> listOf(links.first())
+    }
+}
+
 data class ClientConfig(
     val serverAddress: String = "",
     val callLink: String = "",
+    /** Дополнительные ссылки. Пустой список значит «только [callLink]». */
+    val callLinks: List<String> = emptyList(),
+    val linkMode: String = VkLinkMode.SINGLE,
+    /** Сколько ссылок из списка отдать ядру в режиме параллельности. */
+    val parallelLinkLimit: Int = 1,
     val provider: String = Provider.RELAY,
     val threads: Int = DEFAULT_THREADS,
     val streamsPerCred: Int = DEFAULT_STREAMS_PER_CRED,
     val useUdp: Boolean = false,
     val bond: Boolean = false,
-    val manualCaptcha: Boolean = false,
     val localPort: String = DEFAULT_LOCAL_PORT,
     val debugMode: Boolean = false,
     val useCarrierDns: Boolean = true,

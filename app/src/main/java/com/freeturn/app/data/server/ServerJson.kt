@@ -9,6 +9,7 @@ import com.freeturn.app.data.config.ProxyMode
 import com.freeturn.app.data.config.SplitTunnelMode
 import com.freeturn.app.data.config.SshConfig
 import com.freeturn.app.data.config.TunnelTransport
+import com.freeturn.app.data.config.VkLinkMode
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -57,12 +58,14 @@ internal object ServerJson {
         put("client", JSONObject().apply {
             put("serverAddress", p.client.serverAddress)
             put("callLink", p.client.callLink)
+            put("callLinks", JSONArray(p.client.callLinks))
+            put("linkMode", p.client.linkMode)
+            put("parallelLinkLimit", p.client.parallelLinkLimit)
             put("provider", p.client.provider)
             put("threads", p.client.threads)
             put("streamsPerCred", p.client.streamsPerCred)
             put("useUdp", p.client.useUdp)
             put("bond", p.client.bond)
-            put("manualCaptcha", p.client.manualCaptcha)
             put("localPort", p.client.localPort)
             put("debugMode", p.client.debugMode)
             put("useCarrierDns", p.client.useCarrierDns)
@@ -116,6 +119,11 @@ internal object ServerJson {
             client = ClientConfig(
                 serverAddress = cliO.optString("serverAddress"),
                 callLink = cliO.optString("callLink"),
+                callLinks = cliO.optJSONArray("callLinks")?.let { arr ->
+                    (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+                }.orEmpty(),
+                linkMode = VkLinkMode.normalize(cliO.optString("linkMode")),
+                parallelLinkLimit = cliO.optInt("parallelLinkLimit", 1),
                 provider = cliO.optString("provider", Provider.RELAY).let {
                     if (it in Provider.VALUES) it else Provider.RELAY
                 },
@@ -123,7 +131,6 @@ internal object ServerJson {
                 streamsPerCred = cliO.optInt("streamsPerCred", ClientConfig.DEFAULT_STREAMS_PER_CRED),
                 useUdp = cliO.optBoolean("useUdp", false),
                 bond = cliO.optBoolean("bond", false),
-                manualCaptcha = cliO.optBoolean("manualCaptcha", false),
                 localPort = cliO.optString("localPort", ClientConfig.DEFAULT_LOCAL_PORT),
                 debugMode = cliO.optBoolean("debugMode", false),
                 useCarrierDns = cliO.optBoolean("useCarrierDns", true),

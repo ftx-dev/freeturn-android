@@ -10,6 +10,8 @@ import com.freeturn.app.domain.proxy.ProxyLog
 import com.freeturn.app.domain.proxy.ProxyOrchestrator
 import com.freeturn.app.domain.proxy.ProxyServiceLauncher
 import com.freeturn.app.domain.proxy.ProxyStore
+import com.freeturn.app.domain.proxy.VkSessionVerifier
+import com.freeturn.app.domain.proxy.VkVerifier
 import com.freeturn.app.service.AndroidProxyServiceLauncher
 import com.freeturn.app.freeturnx.FreeTurnXLauncher
 import com.freeturn.app.domain.ssh.SSHManager
@@ -18,6 +20,7 @@ import com.freeturn.app.domain.share.ShareRepository
 import com.freeturn.app.domain.ssh.SshRepository
 import com.freeturn.app.viewmodel.share.ImportViewModel
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
+import com.freeturn.app.viewmodel.proxy.VkAuthViewModel
 import com.freeturn.app.viewmodel.server.ServerSetupViewModel
 import com.freeturn.app.viewmodel.server.ServerViewModel
 import com.freeturn.app.viewmodel.settings.SettingsViewModel
@@ -27,6 +30,7 @@ import com.freeturn.app.viewmodel.share.ShareViewModel
 import com.freeturn.app.ui.util.AndroidHaptics
 import com.freeturn.app.viewmodel.Haptics
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import java.io.File
@@ -35,6 +39,7 @@ val appModule = module {
     single { AppPreferences(androidContext()) }
     single { ProxyStore() }
     single { PingMeter(androidContext()) }
+    single<VkVerifier> { VkSessionVerifier(androidContext()) }
     single { ProxyLog(File(androidContext().filesDir, "logs")) }
     single<ProxyServiceLauncher> { FreeTurnXLauncher(androidContext(), AndroidProxyServiceLauncher(androidContext(), get(), get())) }
     // Ядро одно на процесс: сессия переживает пересоздание сервиса.
@@ -55,6 +60,7 @@ val appModule = module {
     single<Haptics> { AndroidHaptics(androidContext()) }
 
     viewModelOf(::ProxyViewModel)
+    viewModel { VkAuthViewModel(get(), get(), get(), get(), get()) }
     viewModelOf(::ServerViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::ServerConfigViewModel)
