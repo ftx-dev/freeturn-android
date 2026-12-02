@@ -42,6 +42,9 @@ class VkAccountTest {
         assertNull(VkOAuth.token("https://oauth.vk.ru/blank.html"))
         assertNull(VkOAuth.token("https://id.vk.ru/auth#access_token=tok"))
         assertNull(VkOAuth.token("https://oauth.vk.com/blank.html#access_token=tok"))
+        assertTrue(VkOAuth.isRedirect("https://oauth.vk.ru/blank.html"))
+        assertTrue(VkOAuth.isRedirect("https://oauth.vk.ru/blank.html#access_token=tok"))
+        assertFalse(VkOAuth.isRedirect("https://vk.ru/"))
     }
 
     @Test

@@ -74,10 +74,16 @@ object VkOAuth {
     const val AUTHORIZE =
         "https://oauth.vk.ru/authorize?client_id=6287487&scope=calls&response_type=token"
 
+    /** `oauth.vk.ru/blank.html`, with or without the token fragment. */
+    fun isRedirect(url: String): Boolean {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return false
+        return uri.host == "oauth.vk.ru" && uri.path == "/blank.html"
+    }
+
     /** Token from `oauth.vk.ru/blank.html#access_token=…`. Anything else is not the redirect. */
     fun token(url: String): String? {
         val uri = runCatching { URI(url) }.getOrNull() ?: return null
-        if (uri.host != "oauth.vk.ru" || uri.path != "/blank.html") return null
+        if (!isRedirect(url)) return null
         val fragment = uri.rawFragment ?: return null
         for (part in fragment.split('&')) {
             val i = part.indexOf('=')

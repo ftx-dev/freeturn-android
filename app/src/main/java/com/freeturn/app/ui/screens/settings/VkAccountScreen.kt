@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +60,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+import java.io.ByteArrayInputStream
 import java.text.DateFormat
 import java.util.Date
 import kotlin.coroutines.resume
@@ -332,6 +334,29 @@ private fun WebView.stayInPage(onNavigate: (String) -> Boolean = { false }) {
     webViewClient = object : WebViewClient() {
         var skippedBlank = false
 
+        fun take(view: WebView, url: String?) {
+            if (!url.isNullOrEmpty() && onNavigate(url)) view.stopLoading()
+        }
+
+        override fun shouldInterceptRequest(
+            view: WebView,
+            request: WebResourceRequest,
+        ): WebResourceResponse? {
+            // blank.html answers with an HTTP error. The token is only in the
+            // fragment, so the document has to load locally or the error page
+            // replaces it and the token is lost.
+            val url = request.url?.toString().orEmpty()
+            if (!request.isForMainFrame || !VkOAuth.isRedirect(url)) return null
+            return WebResourceResponse(
+                "text/html",
+                "utf-8",
+                200,
+                "OK",
+                emptyMap(),
+                ByteArrayInputStream(ByteArray(0)),
+            )
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url?.toString().orEmpty()
             if (!request.isForMainFrame) return !VkWeb.loadsInPage(url)
@@ -344,6 +369,14 @@ private fun WebView.stayInPage(onNavigate: (String) -> Boolean = { false }) {
                 VkWeb.intentFallback(url)?.let { view.loadUrl(it) }
             }
             return true
+        }
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+            take(view, url)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            take(view, url)
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
