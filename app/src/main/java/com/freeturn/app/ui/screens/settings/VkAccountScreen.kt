@@ -1,7 +1,10 @@
 package com.freeturn.app.ui.screens.settings
 
+import android.net.Uri
 import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +41,7 @@ import com.freeturn.app.data.vk.VkAccountStore
 import com.freeturn.app.data.vk.VkCalls
 import com.freeturn.app.data.vk.VkCookies
 import com.freeturn.app.data.vk.VkLogin
+import com.freeturn.app.data.vk.VkOAuth
 import com.freeturn.app.ui.components.SettingsBackButton
 import com.freeturn.app.ui.components.SettingsCard
 import com.freeturn.app.ui.components.SettingsContentMaxWidth
@@ -50,6 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+import java.net.URLDecoder
 import java.text.DateFormat
 import java.util.Date
 import kotlin.coroutines.resume
@@ -63,6 +68,7 @@ fun VkAccountScreen(onBack: () -> Unit, prefs: AppPreferences = koinInject()) {
     val privacy by prefs.privacyModeFlow.collectAsStateWithLifecycle(false)
     var login by remember { mutableStateOf(store.load()) }
     var loggingIn by remember { mutableStateOf(false) }
+    var authorizing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -75,7 +81,11 @@ fun VkAccountScreen(onBack: () -> Unit, prefs: AppPreferences = koinInject()) {
                 title = { Text(stringResource(R.string.vk_account)) },
                 navigationIcon = {
                     SettingsBackButton {
-                        if (loggingIn) loggingIn = false else onBack()
+                        when {
+                            loggingIn -> loggingIn = false
+                            authorizing -> authorizing = false
+                            else -> onBack()
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -93,6 +103,39 @@ fun VkAccountScreen(onBack: () -> Unit, prefs: AppPreferences = koinInject()) {
                 }
                 Text(
                     stringResource(R.string.vk_login_hint),
+                    modifier = Modifier.padding(Spacing.md),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            return@Scaffold
+        }
+        if (authorizing && signedIn != null) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                VkOAuthWebView(signedIn) { token ->
+                    authorizing = false
+                    scope.launch {
+                        busy = true
+                        val result = withContext(Dispatchers.IO) { VkCalls.startCall(token) }
+                        busy = false
+                        message = when (result) {
+                            is VkCalls.Start.Link -> {
+                                val saved = prefs.updateActiveServer {
+                                    it.copy(client = it.client.copy(callLink = result.url))
+                                }
+                                if (!saved) context.getString(R.string.vk_no_server)
+                                else if (privacy) context.getString(R.string.vk_link_saved)
+                                else result.url
+                            }
+                            is VkCalls.Start.Failed -> when (result.message) {
+                                "malformed" -> context.getString(R.string.vk_malformed)
+                                "network" -> context.getString(R.string.vk_network)
+                                else -> result.message
+                            }
+                        }
+                    }
+                }
+                Text(
+                    stringResource(R.string.vk_confirm_account),
                     modifier = Modifier.padding(Spacing.md),
                     textAlign = TextAlign.Center,
                 )
@@ -121,30 +164,7 @@ fun VkAccountScreen(onBack: () -> Unit, prefs: AppPreferences = koinInject()) {
                                 ),
                             )
                             Button(
-                                onClick = {
-                                    val header = signedIn
-                                    scope.launch {
-                                        busy = true
-                                        val result = withContext(Dispatchers.IO) { VkCalls.startCall(header) }
-                                        busy = false
-                                        message = when (result) {
-                                            is VkCalls.Start.Link -> {
-                                                val saved = prefs.updateActiveServer {
-                                                    it.copy(client = it.client.copy(callLink = result.url))
-                                                }
-                                                if (!saved) context.getString(R.string.vk_no_server)
-                                                else if (privacy) context.getString(R.string.vk_link_saved)
-                                                else result.url
-                                            }
-                                            is VkCalls.Start.Failed -> when (result.message) {
-                                                "rejected" -> context.getString(R.string.vk_rejected)
-                                                "malformed" -> context.getString(R.string.vk_malformed)
-                                                "network" -> context.getString(R.string.vk_network)
-                                                else -> result.message
-                                            }
-                                        }
-                                    }
-                                },
+                                onClick = { authorizing = true },
                                 enabled = !busy,
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text(stringResource(R.string.vk_create_link)) }
@@ -176,8 +196,7 @@ private fun VkLoginWebView(onLogin: (VkLogin) -> Unit) {
     AndroidView(
         factory = { context ->
             WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
+                stayInPage()
                 val cookies = CookieManager.getInstance()
                 cookies.setAcceptCookie(true)
                 cookies.setAcceptThirdPartyCookies(this, true)
@@ -209,4 +228,110 @@ private fun VkLoginWebView(onLogin: (VkLogin) -> Unit) {
             break
         }
     }
+}
+
+@Composable
+private fun VkOAuthWebView(cookieHeader: String, onToken: (String) -> Unit) {
+    val web = remember { mutableStateOf<WebView?>(null) }
+    val delivered = remember { mutableStateOf(false) }
+    AndroidView(
+        factory = { context ->
+            WebView(context).apply {
+                stayInPage { url ->
+                    val token = VkOAuth.token(url) ?: return@stayInPage false
+                    if (!delivered.value) {
+                        delivered.value = true
+                        onToken(token)
+                    }
+                    true
+                }
+                val cookies = CookieManager.getInstance()
+                cookies.setAcceptCookie(true)
+                cookies.setAcceptThirdPartyCookies(this, true)
+                web.value = this
+            }
+        },
+        onRelease = { it.destroy() },
+        modifier = Modifier.fillMaxSize(),
+    )
+    LaunchedEffect(cookieHeader) {
+        var view = web.value
+        while (view == null && isActive) {
+            delay(50)
+            view = web.value
+        }
+        val target = view ?: return@LaunchedEffect
+        suspendCancellableCoroutine { cont -> plantCallCookies(cookieHeader) { cont.resume(Unit) } }
+        target.loadUrl(VkOAuth.AUTHORIZE)
+    }
+}
+
+/** Chrome without the WebView `wv` token, so VK stays on the page instead of opening its app. */
+private const val BROWSER_UA =
+    "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+private fun WebView.stayInPage(onNavigate: (String) -> Boolean = { false }) {
+    settings.javaScriptEnabled = true
+    settings.domStorageEnabled = true
+    settings.javaScriptCanOpenWindowsAutomatically = false
+    settings.setSupportMultipleWindows(false)
+    settings.userAgentString = BROWSER_UA
+    webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val url = request.url?.toString().orEmpty()
+            if (onNavigate(url)) {
+                view.stopLoading()
+                return true
+            }
+            return keepInside(view, request.url)
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            // The fragment (#access_token) is not always on the navigation request.
+            view.evaluateJavascript("window.location.href") { raw ->
+                val href = runCatching { org.json.JSONArray("[$raw]").getString(0) }.getOrNull()
+                    ?: return@evaluateJavascript
+                if (onNavigate(href)) view.post { view.stopLoading() }
+            }
+        }
+    }
+}
+
+/** http(s) stays in this WebView. vk:// and intent:// do not open the installed VK app. */
+private fun keepInside(view: WebView, uri: Uri?): Boolean {
+    val scheme = uri?.scheme?.lowercase() ?: return true
+    if (scheme == "http" || scheme == "https") return false
+    if (scheme == "intent") fallbackHttps(uri.toString())?.let { view.loadUrl(it) }
+    return true
+}
+
+private fun fallbackHttps(intentUrl: String): String? {
+    val marker = "S.browser_fallback_url="
+    val start = intentUrl.indexOf(marker)
+    if (start < 0) return null
+    val from = start + marker.length
+    val end = intentUrl.indexOf(';', from).let { if (it < 0) intentUrl.length else it }
+    val decoded = runCatching { URLDecoder.decode(intentUrl.substring(from, end), "UTF-8") }.getOrNull()
+    return decoded?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+}
+
+/** remixsid belongs on .vk.ru and p on .login.vk.ru, the same split the iOS OAuth flow uses. */
+private fun plantCallCookies(header: String, done: () -> Unit) {
+    val sid = VkCookies.value(header, "remixsid")
+    val token = VkCookies.value(header, "p")
+    if (sid == null || token == null) {
+        done()
+        return
+    }
+    val cookies = CookieManager.getInstance()
+    cookies.setAcceptCookie(true)
+    val pending = java.util.concurrent.atomic.AtomicInteger(2)
+    fun one() {
+        if (pending.decrementAndGet() == 0) {
+            cookies.flush()
+            done()
+        }
+    }
+    cookies.setCookie("https://vk.ru/", "remixsid=$sid; Domain=.vk.ru; Path=/; Secure") { one() }
+    cookies.setCookie("https://login.vk.ru/", "p=$token; Domain=.login.vk.ru; Path=/; Secure") { one() }
 }

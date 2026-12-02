@@ -34,7 +34,12 @@ class VkAccountTest {
         assertEquals("https://vk.ru/call/join/abc", (ok as VkCalls.Start.Link).url)
         val err = VkCalls.parseStart("""{"error":{"error_code":5,"error_msg":"no"}}""")
         assertTrue((err as VkCalls.Start.Failed).message.startsWith("VK 5:"))
-        assertEquals("tok", VkCalls.parseToken("""{"data":{"access_token":"tok"}}"""))
-        assertNull(VkCalls.parseToken("""{"data":{}}"""))
+        assertEquals(
+            "tok",
+            VkOAuth.token("https://oauth.vk.ru/blank.html#access_token=tok&expires_in=0"),
+        )
+        assertNull(VkOAuth.token("https://oauth.vk.ru/blank.html"))
+        assertNull(VkOAuth.token("https://id.vk.ru/auth#access_token=tok"))
+        assertNull(VkOAuth.token("https://oauth.vk.com/blank.html#access_token=tok"))
     }
 }

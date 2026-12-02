@@ -68,20 +68,39 @@ class VkAccountStore(private val dir: File) {
     }
 }
 
+object VkOAuth {
+    /** Same implicit flow as the iOS app: oauth.vk.ru, client 6287487, scope calls. */
+    const val AUTHORIZE =
+        "https://oauth.vk.ru/authorize?client_id=6287487&scope=calls&response_type=token"
+
+    /** Token from `oauth.vk.ru/blank.html#access_token=…`. Anything else is not the redirect. */
+    fun token(url: String): String? {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return null
+        if (uri.host != "oauth.vk.ru" || uri.path != "/blank.html") return null
+        val fragment = uri.rawFragment ?: return null
+        for (part in fragment.split('&')) {
+            val i = part.indexOf('=')
+            if (i <= 0 || part.substring(0, i) != "access_token") continue
+            return part.substring(i + 1).takeIf { it.isNotEmpty() }
+        }
+        return null
+    }
+}
+
 object VkCalls {
     sealed interface Start {
         data class Link(val url: String) : Start
         data class Failed(val message: String) : Start
     }
 
-    fun startCall(cookieHeader: String): Start {
-        val token = when (val minted = webToken(cookieHeader)) {
-            is Start.Link -> minted.url
-            is Start.Failed -> return minted
+    /** `calls.start` on api.vk.ru, then api.vk.com. A VK error stops the walk. */
+    fun startCall(accessToken: String): Start {
+        for (host in listOf("api.vk.ru", "api.vk.com")) {
+            val raw = get("https://$host/method/calls.start?v=5.276&access_token=${enc(accessToken)}")
+                ?: continue
+            return parseStart(raw)
         }
-        val raw = get("https://api.vk.ru/method/calls.start?v=5.276&access_token=${enc(token)}")
-            ?: return Start.Failed("network")
-        return parseStart(raw)
+        return Start.Failed("network")
     }
 
     fun parseStart(body: String): Start {
@@ -94,37 +113,15 @@ object VkCalls {
         return if (link.isEmpty()) Start.Failed("malformed") else Start.Link(link)
     }
 
-    fun parseToken(body: String): String? =
-        runCatching { JSONObject(body).optJSONObject("data")?.optString("access_token") }
-            .getOrNull()
-            ?.takeIf { it.isNotEmpty() }
+    private fun get(url: String): String? = exchange(url)
 
-    private fun webToken(cookieHeader: String): Start {
-        val body = "version=1&app_id=6287487".toByteArray()
-        val raw = post("https://login.vk.ru/?act=web_token", body, cookieHeader)
-            ?: return Start.Failed("network")
-        val token = parseToken(raw) ?: return Start.Failed("rejected")
-        return Start.Link(token)
-    }
-
-    private fun get(url: String): String? = exchange(url, "GET", null, null)
-
-    private fun post(url: String, body: ByteArray, cookie: String): String? =
-        exchange(url, "POST", body, cookie)
-
-    private fun exchange(url: String, method: String, body: ByteArray?, cookie: String?): String? =
+    private fun exchange(url: String): String? =
         runCatching {
             val conn = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
-                requestMethod = method
+                requestMethod = "GET"
                 connectTimeout = 20_000
                 readTimeout = 20_000
                 setRequestProperty("Accept", "application/json")
-                if (cookie != null) setRequestProperty("Cookie", cookie)
-                if (body != null) {
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                    outputStream.use { it.write(body) }
-                }
             }
             try {
                 val stream = if (conn.responseCode in 200..299) conn.inputStream else return null
