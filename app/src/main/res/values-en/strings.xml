@@ -190,6 +190,7 @@
     <string name="server_address_support">IP and port of turn-proxy on your VPS</string>
     <string name="call_link_label">Call link</string>
     <string name="vk_generate_link">Generate link</string>
+    <string name="vk_generate_link_desc">New VK Calls link</string>
     <string name="vk_generate_regenerate">Regenerate</string>
     <string name="vk_generate_apply">Apply</string>
     <string name="vk_generate_copy">Copy link</string>
@@ -198,7 +199,7 @@
     <string name="vk_links_mode_fallback">Fallback</string>
     <string name="vk_links_add">Another link</string>
     <string name="vk_links_remove">Remove link</string>
-    <string name="vk_links_parallel_limit">At once: %1$d</string>
+    <string name="vk_links_parallel_limit">Max links: %1$d</string>
     <string name="vk_links_hint_single">Only the first link is used.</string>
     <string name="vk_links_hint_parallel">Links share the streams. The slider sets how many of the first ones to use.</string>
     <string name="vk_links_hint_fallback">If a link does not answer, the next one in the list is tried.</string>

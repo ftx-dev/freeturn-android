@@ -282,6 +282,7 @@ private fun ProviderPicker(
                         SettingsEntryRow(
                             iconRes = R.drawable.wand_24px,
                             title = stringResource(R.string.vk_generate_link),
+                            subtitle = stringResource(R.string.vk_generate_link_desc),
                             onClick = onGenerateLink
                         )
                     }
@@ -339,6 +340,7 @@ private fun CallLinkDialog(
                     mode = editMode,
                     parallelLimit = editLimit,
                     privacyMode = false,
+                    showHints = false,
                     onLinks = { editLinks = it },
                     onMode = { editMode = it },
                     onParallelLimit = { editLimit = it },

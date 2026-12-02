@@ -10,6 +10,7 @@ import com.freeturn.app.domain.proxy.ProxyLog
 import com.freeturn.app.domain.proxy.ProxyOrchestrator
 import com.freeturn.app.domain.proxy.ProxyServiceLauncher
 import com.freeturn.app.domain.proxy.ProxyStore
+import com.freeturn.app.domain.proxy.findPhysicalNetwork
 import com.freeturn.app.domain.proxy.VkSessionVerifier
 import com.freeturn.app.domain.proxy.VkVerifier
 import com.freeturn.app.service.AndroidProxyServiceLauncher
@@ -60,7 +61,12 @@ val appModule = module {
     single<Haptics> { AndroidHaptics(androidContext()) }
 
     viewModelOf(::ProxyViewModel)
-    viewModel { VkAuthViewModel(get(), get(), get(), get(), get()) }
+    viewModel {
+        VkAuthViewModel(get(), get(), get(), get(), get()) { url ->
+            val net = findPhysicalNetwork(androidContext())
+            (net?.openConnection(url) ?: url.openConnection()) as java.net.HttpURLConnection
+        }
+    }
     viewModelOf(::ServerViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::ServerConfigViewModel)

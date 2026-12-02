@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.atomic.AtomicLong
 
 enum class VkAuthError { NotAuthorized, Network, InvalidFormat }
@@ -56,6 +58,7 @@ data class VkAuthUiState(
 internal interface VkSessionBridge {
     suspend fun refreshVkSession(): Boolean
     suspend fun getVkCookies(): String
+    suspend fun getVkSessionInput(): String
     suspend fun setVkSession(cookies: String, userAgent: String): Result<Unit>
     suspend fun clearVkSession(): Result<Unit>
     fun cancelVkAuth()
@@ -76,6 +79,7 @@ class VkAuthViewModel internal constructor(
     private val clearWebCookies: suspend () -> Unit,
     private val avatarFileExists: suspend (String) -> Boolean,
     private val elapsedRealtimeMs: () -> Long,
+    private val openVkConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) : ViewModel() {
 
     constructor(
@@ -84,6 +88,7 @@ class VkAuthViewModel internal constructor(
         store: ProxyStore,
         verifier: VkVerifier,
         haptics: Haptics,
+        openVkConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     ) : this(
         profiles = object : VkProfileStorage {
             override val profileFlow: Flow<VkAccountProfile> = prefs.vkAccountProfileFlow
@@ -93,6 +98,7 @@ class VkAuthViewModel internal constructor(
         session = object : VkSessionBridge {
             override suspend fun refreshVkSession(): Boolean = engine.refreshVkSession()
             override suspend fun getVkCookies(): String = engine.getVkCookies()
+            override suspend fun getVkSessionInput(): String = engine.getVkSessionInput()
             override suspend fun setVkSession(cookies: String, userAgent: String): Result<Unit> =
                 engine.setVkSession(cookies, userAgent)
             override suspend fun clearVkSession(): Result<Unit> = engine.clearVkSession()
@@ -113,6 +119,7 @@ class VkAuthViewModel internal constructor(
             withContext(Dispatchers.IO) { path.isNotBlank() && File(path).isFile }
         },
         elapsedRealtimeMs = SystemClock::elapsedRealtime,
+        openVkConnection = openVkConnection,
     )
 
     private val _state = MutableStateFlow(VkAuthUiState(sessionActive = store.vkSessionActive.value))
@@ -428,8 +435,8 @@ class VkAuthViewModel internal constructor(
         if (_state.value.linkBusy) return
         _state.update { it.copy(linkBusy = true, linkError = null) }
         viewModelScope.launch {
-            val cookies = session.getVkCookies()
-            val result = withContext(Dispatchers.IO) { VkCallLink.start(cookies) }
+            val cookies = session.getVkSessionInput()
+            val result = withContext(Dispatchers.IO) { VkCallLink.start(cookies, openVkConnection) }
             _state.update { state ->
                 result.fold(
                     onSuccess = { link -> state.copy(linkBusy = false, generatedLink = link, linkError = null) },

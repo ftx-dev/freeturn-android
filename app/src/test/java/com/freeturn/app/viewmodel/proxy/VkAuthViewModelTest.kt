@@ -208,6 +208,8 @@ class VkAuthViewModelTest {
 
         override suspend fun getVkCookies(): String = storedCookies
 
+        override suspend fun getVkSessionInput(): String = storedCookies
+
         override suspend fun setVkSession(cookies: String, userAgent: String): Result<Unit> {
             setSessionCount++
             hasSession = true

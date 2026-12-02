@@ -201,6 +201,7 @@
     <string name="server_address_support">IP и порт turn-proxy на вашем VPS</string>
     <string name="call_link_label">Ссылка на звонок</string>
     <string name="vk_generate_link">Сгенерировать ссылку</string>
+    <string name="vk_generate_link_desc">Новая ссылка VK Calls</string>
     <string name="vk_generate_regenerate">Перегенерировать</string>
     <string name="vk_generate_apply">Применить</string>
     <string name="vk_generate_copy">Копировать ссылку</string>
@@ -209,7 +210,7 @@
     <string name="vk_links_mode_fallback">Запас</string>
     <string name="vk_links_add">Ещё ссылка</string>
     <string name="vk_links_remove">Убрать ссылку</string>
-    <string name="vk_links_parallel_limit">Сразу: %1$d</string>
+    <string name="vk_links_parallel_limit">Макс. ссылок: %1$d</string>
     <string name="vk_links_hint_single">В звонок уходит только первая ссылка.</string>
     <string name="vk_links_hint_parallel">Ссылки делят потоки. Ползунок задаёт, сколько первых взять.</string>
     <string name="vk_links_hint_fallback">Если ссылка не отвечает, берётся следующая из списка.</string>

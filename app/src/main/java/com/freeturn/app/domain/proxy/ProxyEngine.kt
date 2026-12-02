@@ -3,6 +3,7 @@ package com.freeturn.app.domain.proxy
 import com.freeturn.core.mobile.EventSink
 import com.freeturn.core.mobile.Mobile
 import com.freeturn.core.mobile.Protector
+import org.json.JSONObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -11,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
 /** Защита сокетов ядра от заворачивания в свой же VpnService. Реализация - в `service`. */
@@ -115,6 +117,25 @@ class ProxyEngine(
         runCatching {
             ensureStateDir()
             Mobile.getVKCookies().orEmpty()
+        }.getOrDefault("")
+    }
+
+    /**
+     * Куки живой сессии плюс User-Agent из `vk_session.json`.
+     * `web_token` сверяет UA с тем, под которым сессию сохранили.
+     */
+    suspend fun getVkSessionInput(): String = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureStateDir()
+            val live = Mobile.getVKCookies().orEmpty()
+            val saved = runCatching {
+                val file = File(stateDir, "vk_session.json")
+                if (file.isFile) JSONObject(file.readText()) else null
+            }.getOrNull()
+            JSONObject()
+                .put("cookies", live.ifBlank { saved?.optString("cookies").orEmpty() })
+                .put("ua", saved?.optString("ua").orEmpty())
+                .toString()
         }.getOrDefault("")
     }
 

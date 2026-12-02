@@ -270,6 +270,7 @@ fun VkAccountSheet(
                         SettingsEntryRow(
                             iconRes = R.drawable.wand_24px,
                             title = stringResource(R.string.vk_generate_link),
+                            subtitle = stringResource(R.string.vk_generate_link_desc),
                             onClick = onGenerateLink
                         )
                     }

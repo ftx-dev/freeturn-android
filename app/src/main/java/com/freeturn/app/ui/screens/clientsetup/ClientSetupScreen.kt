@@ -51,6 +51,7 @@ import com.freeturn.app.data.config.savedCallLinks
 import com.freeturn.app.ui.util.HapticUtil
 import com.freeturn.app.ui.components.SettingsCard
 import com.freeturn.app.ui.components.SettingsContentMaxWidth
+import com.freeturn.app.ui.components.SettingsFieldSlot
 import com.freeturn.app.ui.components.VkLinksEditor
 import com.freeturn.app.ui.theme.Spacing
 import com.freeturn.app.viewmodel.server.ServerViewModel
@@ -207,15 +208,17 @@ fun ClientSetupScreen(
 
                 if (saved.provider == Provider.RELAY) {
                     SettingsCard {
-                        VkLinksEditor(
-                            links = callLinks,
-                            mode = linkMode,
-                            parallelLimit = parallelLimit,
-                            privacyMode = privacyMode,
-                            onLinks = { callLinks = it; fieldsDirty = true },
-                            onMode = { linkMode = it; fieldsDirty = true },
-                            onParallelLimit = { parallelLimit = it; fieldsDirty = true },
-                        )
+                        SettingsFieldSlot {
+                            VkLinksEditor(
+                                links = callLinks,
+                                mode = linkMode,
+                                parallelLimit = parallelLimit,
+                                privacyMode = privacyMode,
+                                onLinks = { callLinks = it; fieldsDirty = true },
+                                onMode = { linkMode = it; fieldsDirty = true },
+                                onParallelLimit = { parallelLimit = it; fieldsDirty = true },
+                            )
+                        }
                     }
                 }
 
