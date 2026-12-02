@@ -16,6 +16,7 @@ import com.freeturn.app.ui.screens.settings.FreeTurnXFeaturesScreen
 import com.freeturn.app.ui.screens.settings.NerdScreen
 import com.freeturn.app.ui.screens.settings.ServersListScreen
 import com.freeturn.app.ui.screens.settings.SettingsScreen
+import com.freeturn.app.ui.screens.settings.VkAccountScreen
 import com.freeturn.app.ui.screens.sshsetup.SshSetupScreen
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
 import com.freeturn.app.viewmodel.server.ServerConfigViewModel
@@ -34,11 +35,15 @@ internal fun NavGraphBuilder.settingsGraph(
         composable<Settings> {
             SettingsScreen(
                 onOpenServers = { navController.navigate(ServersList) },
+                onOpenVk = { navController.navigate(VkAccount) },
                 onOpenApp = { navController.navigate(AppSettings) },
                 onOpenAdvanced = { navController.navigate(Advanced) },
                 onOpenAbout = { navController.navigate(About) },
                 onOpenFeatures = { navController.navigate(FreeTurnXFeatures) }
             )
+        }
+        composable<VkAccount> {
+            VkAccountScreen(onBack = { navController.popBackStack() })
         }
 
         composable<FreeTurnXFeatures> {

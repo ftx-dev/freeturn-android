@@ -635,6 +635,19 @@
     <!-- О проекте -->
     <string name="settings_about">О проекте</string>
     <string name="settings_about_desc">Версия, описание и ссылки</string>
+    <string name="vk_account">Аккаунт VK</string>
+    <string name="vk_account_desc">Без входа ядро берёт анонимные креды звонка. Войдите, и подключение пойдёт от этого аккаунта.</string>
+    <string name="vk_sign_in">Войти в VK</string>
+    <string name="vk_sign_out">Выйти из VK</string>
+    <string name="vk_create_link">Создать ссылку на звонок</string>
+    <string name="vk_login_hint">Войдите в аккаунт VK. Подойдёт отдельный аккаунт, не основной.</string>
+    <string name="vk_saved">Вход сохранён</string>
+    <string name="vk_valid_until">Действует до %1$s</string>
+    <string name="vk_link_saved">Ссылка записана в активный сервер</string>
+    <string name="vk_no_server">Сначала выберите сервер</string>
+    <string name="vk_rejected">VK не принял сохранённый вход. Войдите снова.</string>
+    <string name="vk_malformed">VK вернул неожиданный ответ</string>
+    <string name="vk_network">Нет сети</string>
     <string name="about_description">Free Turn проксирует WireGuard и Xray-трафик через публичные TURN-сервера. Открытый исходный код и никакой телеметрии: все настройки хранятся только на вашем устройстве.</string>
     <string name="about_links">Ссылки</string>
     <string name="v5_setup_notice_title">Переход на FreeTurn 5</string>

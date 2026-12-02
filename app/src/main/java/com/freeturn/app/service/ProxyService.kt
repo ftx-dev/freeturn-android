@@ -25,6 +25,7 @@ import com.freeturn.app.data.config.ClientConfig
 import com.freeturn.app.data.config.Provider
 import com.freeturn.app.data.config.coreDnsServers
 import com.freeturn.app.data.config.toCoreJson
+import com.freeturn.app.data.vk.VkAccountStore
 import com.freeturn.app.data.server.ServerOpts
 import com.freeturn.app.domain.proxy.LogLevel
 import com.freeturn.app.domain.proxy.ProxyEngine
@@ -389,6 +390,7 @@ class ProxyService : VpnService() {
         carrierDns = if (cfg.useCarrierDns) network.physicalDnsServers() else null,
         ownClientId = prefs.ownClientId(),
         advancedCaptchaEnabled = prefs.advancedCaptchaFlow.first(),
+        vkCookie = VkAccountStore(this).usableHeader().orEmpty(),
     )
 
     private fun onNetworkHandover() {

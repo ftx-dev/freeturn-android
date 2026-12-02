@@ -40,6 +40,15 @@ class CoreConfigJsonTest {
         Json.parseToJsonElement(cfg.toCoreJson(srv, carrierDns)).jsonObject
 
     @Test
+    fun vkCookieIsOmittedUntilSignedIn() {
+        assertFalse(parse(base)["vk"]!!.jsonObject.containsKey("cookie"))
+        val signed = Json.parseToJsonElement(
+            base.toCoreJson(ServerOpts(), vkCookie = "remixsid=sid; p=tok")
+        ).jsonObject["vk"]!!.jsonObject
+        assertEquals("remixsid=sid; p=tok", signed["cookie"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun mapsFlatFields() {
         val o = parse(base)
         assertEquals("1.2.3.4:56000", o["peer"]!!.jsonPrimitive.content)

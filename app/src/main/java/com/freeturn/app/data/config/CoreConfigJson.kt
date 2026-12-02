@@ -54,6 +54,8 @@ data class CoreConfigJson(
         val autoCaptcha: Boolean = true,
         val advancedCaptcha: Boolean = false,
         val platform: String,
+        // Пустая cookie не уходит в JSON: старое ядро отвергает незнакомый ключ.
+        val cookie: String? = null,
     )
 
     @Serializable
@@ -113,6 +115,7 @@ fun ClientConfig.toCoreJson(
     carrierDns: String? = null,
     ownClientId: String = "",
     advancedCaptchaEnabled: Boolean = false,
+    vkCookie: String = "",
 ): String {
     val dnsServers = coreDnsServers { carrierDns }
 
@@ -153,6 +156,7 @@ fun ClientConfig.toCoreJson(
                 autoCaptcha = true,
                 advancedCaptcha = advancedCaptchaEnabled && !manualCaptcha,
                 platform = CoreConfigJson.PLATFORM_MOBILE,
+                cookie = vkCookie.trim().ifEmpty { null },
             ),
             obf = CoreConfigJson.Obf(
                 profile = if (obfOn) srv.obfProfile else ObfProfile.NONE,

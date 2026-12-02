@@ -604,6 +604,19 @@
     <!-- О проекте -->
     <string name="settings_about">About</string>
     <string name="settings_about_desc">Version, description and links</string>
+    <string name="vk_account">VK account</string>
+    <string name="vk_account_desc">Until you sign in, the core uses anonymous call credentials. After you sign in, the connection uses this account.</string>
+    <string name="vk_sign_in">Sign in to VK</string>
+    <string name="vk_sign_out">Sign out of VK</string>
+    <string name="vk_create_link">Create a call link</string>
+    <string name="vk_login_hint">Sign in to a VK account. A separate account is safer than your main one.</string>
+    <string name="vk_saved">Signed in</string>
+    <string name="vk_valid_until">Valid until %1$s</string>
+    <string name="vk_link_saved">The link was saved to the active server</string>
+    <string name="vk_no_server">Choose a server first</string>
+    <string name="vk_rejected">VK did not accept the saved login. Sign in again.</string>
+    <string name="vk_malformed">VK returned an unexpected response</string>
+    <string name="vk_network">No network</string>
     <string name="about_description">Free Turn proxies WireGuard and Xray traffic through public TURN servers. Open source and no telemetry: all settings are stored only on your device.</string>
     <string name="about_links">Links</string>
     <string name="v5_setup_notice_title">Upgrading to FreeTurn 5</string>
