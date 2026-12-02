@@ -1,6 +1,7 @@
 package com.freeturn.app.data.vk
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,7 +19,7 @@ class VkAccountTest {
 
     @Test
     fun storeRoundTripAndExpiry() {
-        val dir = File.createTempFile("vk", "dir").apply { delete(); mkdirs() }
+        val dir = File.createTempFile("vkx", "dir").apply { delete(); mkdirs() }
         val store = VkAccountStore(dir)
         assertNull(store.usableHeader())
         store.save(VkLogin("remixsid=sid; p=tok", 5_000))
@@ -41,5 +42,20 @@ class VkAccountTest {
         assertNull(VkOAuth.token("https://oauth.vk.ru/blank.html"))
         assertNull(VkOAuth.token("https://id.vk.ru/auth#access_token=tok"))
         assertNull(VkOAuth.token("https://oauth.vk.com/blank.html#access_token=tok"))
+    }
+
+    @Test
+    fun webViewKeepsHttpAndDropsBlankOrAppSchemes() {
+        assertTrue(VkWeb.loadsInPage("https://id.vk.ru/auth"))
+        assertTrue(VkWeb.loadsInPage("http://vk.ru/login"))
+        assertFalse(VkWeb.loadsInPage("about:blank"))
+        assertFalse(VkWeb.loadsInPage("vk://vk.ru/login"))
+        assertFalse(VkWeb.loadsInPage("intent://vk.ru/#Intent;end"))
+        assertFalse(VkWeb.loadsInPage(""))
+        assertEquals(
+            "https://vk.ru/login",
+            VkWeb.intentFallback("intent://vk.ru/#Intent;S.browser_fallback_url=https%3A%2F%2Fvk.ru%2Flogin;end"),
+        )
+        assertNull(VkWeb.intentFallback("intent://vk.ru/#Intent;end"))
     }
 }

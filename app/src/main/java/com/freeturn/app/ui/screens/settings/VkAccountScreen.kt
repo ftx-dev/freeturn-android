@@ -1,7 +1,11 @@
 package com.freeturn.app.ui.screens.settings
 
-import android.net.Uri
+import android.annotation.SuppressLint
+import android.os.Message
+import android.view.MotionEvent
+import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -42,6 +46,7 @@ import com.freeturn.app.data.vk.VkCalls
 import com.freeturn.app.data.vk.VkCookies
 import com.freeturn.app.data.vk.VkLogin
 import com.freeturn.app.data.vk.VkOAuth
+import com.freeturn.app.data.vk.VkWeb
 import com.freeturn.app.ui.components.SettingsBackButton
 import com.freeturn.app.ui.components.SettingsCard
 import com.freeturn.app.ui.components.SettingsContentMaxWidth
@@ -54,7 +59,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-import java.net.URLDecoder
 import java.text.DateFormat
 import java.util.Date
 import kotlin.coroutines.resume
@@ -73,9 +77,10 @@ fun VkAccountScreen(onBack: () -> Unit, prefs: AppPreferences = koinInject()) {
     var message by remember { mutableStateOf<String?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val signedIn = login?.usable()
+    val webOpen = loggingIn || (authorizing && signedIn != null)
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = if (webOpen) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.vk_account)) },
@@ -88,14 +93,14 @@ fun VkAccountScreen(onBack: () -> Unit, prefs: AppPreferences = koinInject()) {
                         }
                     }
                 },
-                scrollBehavior = scrollBehavior,
+                scrollBehavior = if (webOpen) null else scrollBehavior,
             )
         },
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
     ) { padding ->
         if (loggingIn) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                VkLoginWebView { harvested ->
+                VkLoginWebView(Modifier.weight(1f).fillMaxWidth()) { harvested ->
                     store.save(harvested)
                     login = harvested
                     loggingIn = false
@@ -111,7 +116,7 @@ fun VkAccountScreen(onBack: () -> Unit, prefs: AppPreferences = koinInject()) {
         }
         if (authorizing && signedIn != null) {
             Column(Modifier.fillMaxSize().padding(padding)) {
-                VkOAuthWebView(signedIn) { token ->
+                VkOAuthWebView(Modifier.weight(1f).fillMaxWidth(), signedIn) { token ->
                     authorizing = false
                     scope.launch {
                         busy = true
@@ -191,7 +196,7 @@ fun VkAccountScreen(onBack: () -> Unit, prefs: AppPreferences = koinInject()) {
 }
 
 @Composable
-private fun VkLoginWebView(onLogin: (VkLogin) -> Unit) {
+private fun VkLoginWebView(modifier: Modifier = Modifier, onLogin: (VkLogin) -> Unit) {
     val web = remember { mutableStateOf<WebView?>(null) }
     AndroidView(
         factory = { context ->
@@ -204,7 +209,7 @@ private fun VkLoginWebView(onLogin: (VkLogin) -> Unit) {
             }
         },
         onRelease = { it.destroy() },
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
     )
     LaunchedEffect(Unit) {
         val cookies = CookieManager.getInstance()
@@ -231,7 +236,7 @@ private fun VkLoginWebView(onLogin: (VkLogin) -> Unit) {
 }
 
 @Composable
-private fun VkOAuthWebView(cookieHeader: String, onToken: (String) -> Unit) {
+private fun VkOAuthWebView(modifier: Modifier = Modifier, cookieHeader: String, onToken: (String) -> Unit) {
     val web = remember { mutableStateOf<WebView?>(null) }
     val delivered = remember { mutableStateOf(false) }
     AndroidView(
@@ -252,7 +257,7 @@ private fun VkOAuthWebView(cookieHeader: String, onToken: (String) -> Unit) {
             }
         },
         onRelease = { it.destroy() },
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
     )
     LaunchedEffect(cookieHeader) {
         var view = web.value
@@ -270,23 +275,83 @@ private fun VkOAuthWebView(cookieHeader: String, onToken: (String) -> Unit) {
 private const val BROWSER_UA =
     "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
+@SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 private fun WebView.stayInPage(onNavigate: (String) -> Boolean = { false }) {
+    // The collapsing toolbar eats taps on a nested-scrolling WebView, so fields
+    // never focus and the sign-in button never fires. VK then opens the next
+    // step in a new window; pulling that URL back here avoids the blank page.
+    isNestedScrollingEnabled = false
+    isFocusable = true
+    isFocusableInTouchMode = true
+    layoutParams = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+    )
+    setOnTouchListener { v, event ->
+        if (event.action == MotionEvent.ACTION_DOWN) {
+            v.parent?.requestDisallowInterceptTouchEvent(true)
+            if (!v.hasFocus()) v.requestFocus()
+        }
+        false
+    }
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
-    settings.javaScriptCanOpenWindowsAutomatically = false
-    settings.setSupportMultipleWindows(false)
+    settings.javaScriptCanOpenWindowsAutomatically = true
+    settings.setSupportMultipleWindows(true)
     settings.userAgentString = BROWSER_UA
+    webChromeClient = object : WebChromeClient() {
+        override fun onCreateWindow(
+            view: WebView,
+            isDialog: Boolean,
+            isUserGesture: Boolean,
+            resultMsg: Message,
+        ): Boolean {
+            val hinted = view.hitTestResult.extra
+            if (!hinted.isNullOrBlank() && VkWeb.loadsInPage(hinted)) {
+                view.loadUrl(hinted)
+                return false
+            }
+            val popup = WebView(view.context)
+            popup.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(child: WebView, request: WebResourceRequest): Boolean {
+                    val target = request.url?.toString().orEmpty()
+                    if (VkWeb.loadsInPage(target)) view.loadUrl(target)
+                    else if (request.url?.scheme?.equals("intent", true) == true) {
+                        VkWeb.intentFallback(target)?.let { view.loadUrl(it) }
+                    }
+                    child.post { child.destroy() }
+                    return true
+                }
+            }
+            val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+            transport.webView = popup
+            resultMsg.sendToTarget()
+            return true
+        }
+    }
     webViewClient = object : WebViewClient() {
+        var skippedBlank = false
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url?.toString().orEmpty()
+            if (!request.isForMainFrame) return !VkWeb.loadsInPage(url)
             if (onNavigate(url)) {
                 view.stopLoading()
                 return true
             }
-            return keepInside(view, request.url)
+            if (VkWeb.loadsInPage(url)) return false
+            if (request.url?.scheme?.equals("intent", true) == true) {
+                VkWeb.intentFallback(url)?.let { view.loadUrl(it) }
+            }
+            return true
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            if ((url == null || url == "about:blank") && !skippedBlank && view.canGoBack()) {
+                skippedBlank = true
+                view.goBack()
+                return
+            }
             // The fragment (#access_token) is not always on the navigation request.
             view.evaluateJavascript("window.location.href") { raw ->
                 val href = runCatching { org.json.JSONArray("[$raw]").getString(0) }.getOrNull()
@@ -295,24 +360,6 @@ private fun WebView.stayInPage(onNavigate: (String) -> Boolean = { false }) {
             }
         }
     }
-}
-
-/** http(s) stays in this WebView. vk:// and intent:// do not open the installed VK app. */
-private fun keepInside(view: WebView, uri: Uri?): Boolean {
-    val scheme = uri?.scheme?.lowercase() ?: return true
-    if (scheme == "http" || scheme == "https") return false
-    if (scheme == "intent") fallbackHttps(uri.toString())?.let { view.loadUrl(it) }
-    return true
-}
-
-private fun fallbackHttps(intentUrl: String): String? {
-    val marker = "S.browser_fallback_url="
-    val start = intentUrl.indexOf(marker)
-    if (start < 0) return null
-    val from = start + marker.length
-    val end = intentUrl.indexOf(';', from).let { if (it < 0) intentUrl.length else it }
-    val decoded = runCatching { URLDecoder.decode(intentUrl.substring(from, end), "UTF-8") }.getOrNull()
-    return decoded?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
 }
 
 /** remixsid belongs on .vk.ru and p on .login.vk.ru, the same split the iOS OAuth flow uses. */

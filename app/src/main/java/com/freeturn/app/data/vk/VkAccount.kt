@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URLDecoder
 import java.net.URLEncoder
 
 /** Logged-in VK session. [header] is the Cookie value the core sends. */
@@ -84,6 +85,25 @@ object VkOAuth {
             return part.substring(i + 1).takeIf { it.isNotEmpty() }
         }
         return null
+    }
+}
+
+object VkWeb {
+    /** http(s) stays in the page. about:blank, vk:// and intent:// must not replace it. */
+    fun loadsInPage(url: String): Boolean {
+        val scheme = runCatching { URI(url).scheme }.getOrNull()?.lowercase()
+        return scheme == "http" || scheme == "https"
+    }
+
+    /** http(s) browser_fallback_url from an intent:// link. */
+    fun intentFallback(intentUrl: String): String? {
+        val marker = "S.browser_fallback_url="
+        val start = intentUrl.indexOf(marker)
+        if (start < 0) return null
+        val from = start + marker.length
+        val end = intentUrl.indexOf(';', from).let { if (it < 0) intentUrl.length else it }
+        val decoded = runCatching { URLDecoder.decode(intentUrl.substring(from, end), "UTF-8") }.getOrNull()
+        return decoded?.takeIf { loadsInPage(it) }
     }
 }
 
