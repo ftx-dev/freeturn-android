@@ -27,26 +27,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - uses: actions/setup-go@v6
-        with:
-          go-version: "1.26.11"
-
-      # Релиз ядра 4.2.1 не знает vk.cookie. Собираем AAR из того же тега
-      # с patches/vk-account.patch и подкладываем его как freeturnAar=local.
-      - name: Install Android NDK
-        run: |
-          SDK="$RUNNER_TEMP/android-sdk"
-          mkdir -p "$SDK/cmdline-tools"
-          curl -fsSL -o "$RUNNER_TEMP/cmdtools.zip" https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q "$RUNNER_TEMP/cmdtools.zip" -d "$SDK/cmdline-tools"
-          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null || true
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
-
-      - name: Build patched client AAR
-        run: bash scripts/build-client-aar.sh
-
       - name: Restore release keystore
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -60,7 +40,7 @@ jobs:
       - name: Assemble release APKs
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease -PfreeturnAar=local
+          ./gradlew :app:assembleRelease
 
       # Имя ассета обязано содержать ABI - AppUpdater выбирает APK по Build.SUPPORTED_ABIS
       - name: Collect APKs

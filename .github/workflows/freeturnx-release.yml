@@ -7,12 +7,19 @@ on:
   push:
     tags:
       - 'v*.*-*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and upload
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
   release:
@@ -27,11 +34,31 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.11"
+
+      # Релиз ядра 4.2.1 не знает vk.cookie. Собираем AAR из того тега
+      # с patches/vk-account.patch и подкладываем его как freeturnAar=local.
+      - name: Install Android NDK
+        run: |
+          SDK="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fsSL -o "$RUNNER_TEMP/cmdtools.zip" https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q "$RUNNER_TEMP/cmdtools.zip" -d "$SDK/cmdline-tools"
+          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Build patched client AAR
+        run: bash scripts/build-client-aar.sh
+
       - name: Check tag matches app version
         run: |
           FX=$(grep '^freeturnxVersion=' gradle.properties | cut -d= -f2)
           UP=$(grep -o 'versionName = "[0-9.]*"' app/build.gradle.kts | head -1 | grep -o '[0-9.]*')
-          test "v$FX-$UP" = "$GITHUB_REF_NAME" || { echo "тег $GITHUB_REF_NAME, а версия приложения v$FX-$UP"; exit 1; }
+          test "v$FX-$UP" = "$RELEASE_TAG" || { echo "тег $RELEASE_TAG, а версия приложения v$FX-$UP"; exit 1; }
 
       - name: Restore release keystore
         run: |
@@ -46,18 +73,18 @@ jobs:
       - name: Assemble release APKs
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease
+          ./gradlew :app:assembleRelease -PfreeturnAar=local
 
       # Имя ассета обязано содержать ABI - AppUpdater выбирает APK по Build.SUPPORTED_ABIS
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${RELEASE_TAG#v}"
           mkdir -p dist
           for abi in arm64-v8a armeabi-v7a; do
             cp "app/build/outputs/apk/release/app-${abi}-release.apk" "dist/freeturnx-${VERSION}-${abi}.apk"
           done
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
-            gh release create "$GITHUB_REF_NAME" --title "FreeTurnX $VERSION" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --title "FreeTurnX $VERSION" --generate-notes
+          gh release upload "$RELEASE_TAG" dist/*.apk --clobber
