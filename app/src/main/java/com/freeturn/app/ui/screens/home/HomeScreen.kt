@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freeturn.app.data.config.Provider
 import com.freeturn.app.data.config.SplitTunnelMode
 import com.freeturn.app.data.config.savedCallLinks
+import com.freeturn.app.data.config.needsVkAccount
 import com.freeturn.app.domain.proxy.ProxyPhase
 import com.freeturn.app.ui.components.SettingsContentMaxWidth
 import com.freeturn.app.ui.screens.splittunnel.SplitTunnelModal
@@ -159,6 +160,7 @@ fun HomeScreen(
                     vkSessionActive = vkAuth.sessionActive,
                     vkDisplayName = vkAuth.profile.displayName,
                     vkAvatarPath = vkAuth.profile.avatarPath,
+                    providerOrigin = clientConfig.providerOrigin,
                     onApplyServer = { id ->
                         serverConfigViewModel.applyServer(id)
                         scope.launch { sheetScaffoldState.bottomSheetState.partialExpand() }
@@ -176,6 +178,7 @@ fun HomeScreen(
                         vkAuthViewModel.generateCallLink()
                     },
                     onSetProvider = { serverConfigViewModel.setActiveProvider(it) },
+                    onSetProviderOrigin = { serverConfigViewModel.setActiveProviderOrigin(it) },
                     onOpenVkAccount = {
                         scope.launch { sheetScaffoldState.bottomSheetState.partialExpand() }
                         vkAuthViewModel.openAccountSheet()
@@ -206,7 +209,7 @@ fun HomeScreen(
                             if (status.busy) {
                                 HapticUtil.perform(context, HapticUtil.Pattern.TOGGLE_OFF)
                                 proxyViewModel.stop()
-                            } else if (clientConfig.provider == Provider.RELAY && !vkAuth.sessionActive) {
+                            } else if (clientConfig.needsVkAccount && !vkAuth.sessionActive) {
                                 HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                                 vkAuthViewModel.openWebLogin(startProxyOnSuccess = true)
                             } else {
@@ -217,7 +220,8 @@ fun HomeScreen(
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val reducedMotion = LocalReducedMotion.current
-                        val showVkBanner = clientConfig.provider == Provider.RELAY &&
+                        // Аккаунт VK нужен только реле VK: у OK и direct баннера нет.
+                        val showVkBanner = clientConfig.needsVkAccount &&
                             (!vkAuth.sessionActive || status.phase == ProxyPhase.AuthRequired)
                         AnimatedVisibility(
                             visible = showVkBanner,

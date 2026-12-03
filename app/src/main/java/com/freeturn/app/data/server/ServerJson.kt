@@ -5,6 +5,7 @@ import com.freeturn.app.data.config.DnsMode
 import com.freeturn.app.data.config.KcpProfile
 import com.freeturn.app.data.config.ObfProfile
 import com.freeturn.app.data.config.Provider
+import com.freeturn.app.data.config.ProviderOrigin
 import com.freeturn.app.data.config.ProxyMode
 import com.freeturn.app.data.config.SplitTunnelMode
 import com.freeturn.app.data.config.SshConfig
@@ -62,6 +63,8 @@ internal object ServerJson {
             put("linkMode", p.client.linkMode)
             put("parallelLinkLimit", p.client.parallelLinkLimit)
             put("provider", p.client.provider)
+            put("providerOrigin", p.client.providerOrigin)
+            put("okCallLinks", JSONArray(p.client.okCallLinks))
             put("threads", p.client.threads)
             put("streamsPerCred", p.client.streamsPerCred)
             put("useUdp", p.client.useUdp)
@@ -127,6 +130,11 @@ internal object ServerJson {
                 provider = cliO.optString("provider", Provider.RELAY).let {
                     if (it in Provider.VALUES) it else Provider.RELAY
                 },
+                // Сохранено до поддержки OK - это был VK: настройку пользователя не меняем.
+                providerOrigin = ProviderOrigin.normalize(cliO.optString("providerOrigin")),
+                okCallLinks = cliO.optJSONArray("okCallLinks")?.let { arr ->
+                    (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+                }.orEmpty(),
                 threads = cliO.optInt("threads", ClientConfig.DEFAULT_THREADS),
                 streamsPerCred = cliO.optInt("streamsPerCred", ClientConfig.DEFAULT_STREAMS_PER_CRED),
                 useUdp = cliO.optBoolean("useUdp", false),

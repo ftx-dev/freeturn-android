@@ -154,7 +154,7 @@ dependencies {
 }
 
 /**
- * Тянет из релиза free-turn-proxy `freeturn.aar` (ядро + gomobile-биндинг) и `install.sh`
+ * Тянет из релиза ftx-dev/freeturn `freeturn.aar` (ядро + gomobile-биндинг) и `install.sh`
  * (серверный RPC, стримится по SSH) в app/libs. Версия общая: протокол скрипта - часть релиза.
  * `local` - брать уже лежащие app/libs/freeturn.aar и app/libs/install.sh, в сеть не ходить.
  */
@@ -368,9 +368,9 @@ val freeturnAarVersion: Provider<String> = providers.gradleProperty("freeturnAar
     .orElse("latest")
 
 val fetchFreeturnAar = tasks.register<FetchFreeturnAar>("fetchFreeturnAar") {
-    description = "Качает freeturn.aar и install.sh из релизов free-turn-proxy в app/libs"
+    description = "Качает freeturn.aar и install.sh из релизов ftx-dev/freeturn в app/libs"
     group = "build"
-    repo.set(providers.gradleProperty("freeturnAarRepo").orElse("hackdiaz-dev/free-turn-proxy"))
+    repo.set(providers.gradleProperty("freeturnAarRepo").orElse("ftx-dev/freeturn"))
     version.set(freeturnAarVersion)
     token.set(providers.environmentVariable("GITHUB_TOKEN"))
     cacheDir.set(layout.dir(provider { File(gradle.gradleUserHomeDir, "caches/freeturn-core") }))

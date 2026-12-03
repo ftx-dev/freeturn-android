@@ -48,11 +48,14 @@ import com.freeturn.app.data.config.ClientConfig
 import com.freeturn.app.data.config.Provider
 import com.freeturn.app.data.config.VkLinkMode
 import com.freeturn.app.data.config.savedCallLinks
+import com.freeturn.app.data.config.callLinksFor
+import com.freeturn.app.data.config.withCallLinks
 import com.freeturn.app.ui.util.HapticUtil
 import com.freeturn.app.ui.components.SettingsCard
 import com.freeturn.app.ui.components.SettingsContentMaxWidth
 import com.freeturn.app.ui.components.SettingsFieldSlot
 import com.freeturn.app.ui.components.VkLinksEditor
+import com.freeturn.app.ui.components.ProviderOriginSelector
 import com.freeturn.app.ui.theme.Spacing
 import com.freeturn.app.viewmodel.server.ServerViewModel
 import com.freeturn.app.viewmodel.server.ServerConfigViewModel
@@ -92,6 +95,8 @@ fun ClientSetupScreen(
     val fieldsKey = serverId ?: snapshot.activeId
     var serverAddress by remember(fieldsKey) { mutableStateOf(saved.serverAddress) }
     var callLinks by remember(fieldsKey) { mutableStateOf(saved.savedCallLinks()) }
+    // Чьи ссылки сейчас в редакторе: сохраняем их только в набор этого сервиса.
+    var linksOrigin by remember(fieldsKey) { mutableStateOf(saved.providerOrigin) }
     var linkMode by remember(fieldsKey) { mutableStateOf(saved.linkMode) }
     var parallelLimit by remember(fieldsKey) { mutableIntStateOf(saved.parallelLinkLimit) }
     var threads      by remember(fieldsKey) { mutableFloatStateOf(saved.threads.toFloat()) }
@@ -107,6 +112,7 @@ fun ClientSetupScreen(
         if (fieldsDirty) return@LaunchedEffect
         serverAddress = saved.serverAddress
         callLinks = saved.savedCallLinks()
+        linksOrigin = saved.providerOrigin
         linkMode = saved.linkMode
         parallelLimit = saved.parallelLinkLimit
         threads = saved.threads.toFloat()
@@ -125,13 +131,11 @@ fun ClientSetupScreen(
         }
     }
 
-    fun persistFields() {
-        val cleaned = callLinks.map { it.trim() }.filter { it.isNotEmpty() }
-        clientEdit { current ->
-            current.copy(
+    var pendingSave by remember(fieldsKey) { mutableStateOf(false) }
+
+    fun applyFields(current: ClientConfig): ClientConfig =
+        current.withCallLinks(linksOrigin, callLinks).copy(
                 serverAddress = serverAddress.trim(),
-                callLink = cleaned.firstOrNull().orEmpty(),
-                callLinks = cleaned,
                 linkMode = VkLinkMode.normalize(linkMode),
                 parallelLinkLimit = parallelLimit.coerceAtLeast(1),
                 threads       = threads.roundToInt(),
@@ -140,10 +144,24 @@ fun ClientSetupScreen(
                 magicTurn     = magicTurn.trim(),
                 customDns     = customDns.trim()
             )
+
+    fun persistFields() = clientEdit(::applyFields)
+
+    /**
+     * Смена сервиса: несохранённые правки ссылок уходят в набор прежнего сервиса
+     * тем же обновлением, что и смена, - отложенное сохранение не перепишет чужой набор.
+     */
+    fun switchOrigin(origin: String) {
+        val flushed = fieldsDirty
+        clientEdit { current ->
+            (if (flushed) applyFields(current) else current).copy(providerOrigin = origin)
         }
+        callLinks = saved.callLinksFor(origin)
+        linksOrigin = origin
+        pendingSave = false
+        fieldsDirty = false
     }
 
-    var pendingSave by remember(fieldsKey) { mutableStateOf(false) }
     LaunchedEffect(
         fieldsKey, serverAddress, callLinks, linkMode, parallelLimit, threads, streamsPerCred, localPort, magicTurn, customDns
     ) {
@@ -207,6 +225,13 @@ fun ClientSetupScreen(
                 )
 
                 if (saved.provider == Provider.RELAY) {
+                    SettingsCard {
+                        ProviderOriginSelector(
+                            current = linksOrigin,
+                            enabled = true,
+                            onSelect = ::switchOrigin
+                        )
+                    }
                     SettingsCard {
                         SettingsFieldSlot {
                             VkLinksEditor(

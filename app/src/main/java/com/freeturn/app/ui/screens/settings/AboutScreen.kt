@@ -105,10 +105,10 @@ fun AboutScreen(onBack: () -> Unit) {
                         SettingsEntryRow(
                             iconRes = R.drawable.terminal_24px,
                             title = stringResource(R.string.proxy_core),
-                            subtitle = "hackdiaz-dev/free-turn-proxy",
+                            subtitle = "ftx-dev/freeturn",
                             trailingRes = R.drawable.open_in_new_24px,
                             trailingTint = MaterialTheme.colorScheme.primary,
-                            onClick = { open("https://github.com/hackdiaz-dev/free-turn-proxy") }
+                            onClick = { open("https://github.com/ftx-dev/freeturn") }
                         )
                     }
                     SettingsGroupItem(2, 3) {

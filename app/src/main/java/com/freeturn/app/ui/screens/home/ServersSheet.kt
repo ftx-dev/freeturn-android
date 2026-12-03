@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -71,8 +72,10 @@ import com.freeturn.app.ui.components.providerLabel
 import com.freeturn.app.ui.theme.LocalReducedMotion
 import com.freeturn.app.ui.util.HapticUtil
 import com.freeturn.app.data.config.Provider
+import com.freeturn.app.data.config.ProviderOrigin
 import com.freeturn.app.data.server.ServersSnapshot
 import com.freeturn.app.ui.components.ServerRow
+import com.freeturn.app.ui.components.ProviderOriginSelector
 import com.freeturn.app.ui.components.SettingsGroup
 import com.freeturn.app.ui.components.settingsItemShape
 import com.freeturn.app.ui.screens.vkauth.rememberVkAvatarBitmap
@@ -93,11 +96,14 @@ internal fun ServersSheetContent(
     vkSessionActive: Boolean = false,
     vkDisplayName: String = "",
     vkAvatarPath: String = "",
+    /** Сервис реле активного сервера ([ProviderOrigin]). */
+    providerOrigin: String = ProviderOrigin.DEFAULT,
     onApplyServer: (String) -> Unit = {},
     onOpenServerSettings: (String) -> Unit = {},
     onSaveCallLinks: (List<String>, String, Int) -> Unit = { _, _, _ -> },
     onGenerateLink: () -> Unit = {},
     onSetProvider: (String) -> Unit = {},
+    onSetProviderOrigin: (String) -> Unit = {},
     onOpenVkAccount: () -> Unit = {}
 ) {
     val active = snapshot.active
@@ -151,14 +157,17 @@ internal fun ServersSheetContent(
 
         ProviderPicker(
             current = active?.client?.provider ?: Provider.RELAY,
+            origin = providerOrigin,
             editable = providerEditable,
             showLockHint = active != null && providerLocked,
-            canGenerate = vkSessionActive && callLinks.none { it.isNotBlank() },
+            canGenerate = providerOrigin == ProviderOrigin.VK && vkSessionActive &&
+                callLinks.none { it.isNotBlank() },
             onGenerateLink = onGenerateLink,
             vkSessionActive = vkSessionActive,
             vkDisplayName = vkDisplayName,
             vkAvatarPath = vkAvatarPath,
             onProvider = onSetProvider,
+            onOrigin = onSetProviderOrigin,
             onEditCallLink = { showCallLinkDialog = true },
             onOpenVkAccount = onOpenVkAccount,
             modifier = Modifier.padding(horizontal = Spacing.lg)
@@ -208,7 +217,8 @@ internal fun ServersSheetContent(
 
     if (showCallLinkDialog) {
         CallLinkDialog(
-            links = callLinks.ifEmpty { listOf(callLink) },
+            // savedCallLinks уже учитывает старую одиночную ссылку VK; чужой набор не подставляем.
+            links = callLinks.ifEmpty { listOf("") },
             mode = linkMode,
             parallelLimit = parallelLinkLimit,
             onSave = { links, mode, limit ->
@@ -220,10 +230,14 @@ internal fun ServersSheetContent(
     }
 }
 
-/** Провайдер активного сервера, ссылка звонка и статус аккаунта VK (только relay). */
+/**
+ * Способ подключения активного сервера; в relay - ссылка звонка, сервис звонков
+ * (VK / OK) и, только для VK, генерация ссылки и аккаунт VK.
+ */
 @Composable
 private fun ProviderPicker(
     current: String,
+    origin: String,
     editable: Boolean,
     showLockHint: Boolean,
     canGenerate: Boolean,
@@ -232,6 +246,7 @@ private fun ProviderPicker(
     vkDisplayName: String,
     vkAvatarPath: String,
     onProvider: (String) -> Unit,
+    onOrigin: (String) -> Unit,
     onEditCallLink: () -> Unit,
     onOpenVkAccount: () -> Unit,
     modifier: Modifier = Modifier
@@ -265,7 +280,10 @@ private fun ProviderPicker(
                     fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
         ) {
             SettingsGroup {
-                val rows = if (canGenerate) 3 else 2
+                // Аккаунт VK и генерация ссылки - только у VK: OK входит в звонок гостем.
+                val vk = origin == ProviderOrigin.VK
+                val showGenerate = vk && canGenerate
+                val rows = 2 + (if (showGenerate) 1 else 0) + (if (vk) 1 else 0)
                 Surface(
                     shape = settingsItemShape(0, rows),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -279,9 +297,16 @@ private fun ProviderPicker(
                         onClick = onEditCallLink
                     )
                 }
-                if (canGenerate) {
+                Surface(
+                    shape = settingsItemShape(1, rows),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ProviderOriginSelector(current = origin, enabled = editable, onSelect = onOrigin)
+                }
+                if (showGenerate) {
                     Surface(
-                        shape = settingsItemShape(1, rows),
+                        shape = settingsItemShape(2, rows),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -293,26 +318,28 @@ private fun ProviderPicker(
                         )
                     }
                 }
-                Surface(
-                    shape = settingsItemShape(if (canGenerate) 2 else 1, rows),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    SettingsEntryRow(
-                        iconRes = R.drawable.person_24px,
-                        title = stringResource(R.string.vk_account_title),
-                        subtitle = if (vkSessionActive) {
-                            vkDisplayName.ifBlank { stringResource(R.string.vk_account_status_active) }
-                        } else {
-                            stringResource(R.string.vk_account_status_required)
-                        },
-                        iconContainer = if (vkSessionActive) extended.successContainer
-                        else MaterialTheme.colorScheme.tertiaryContainer,
-                        iconTint = if (vkSessionActive) extended.onSuccessContainer
-                        else MaterialTheme.colorScheme.onTertiaryContainer,
-                        iconBitmap = vkAvatar,
-                        onClick = onOpenVkAccount
-                    )
+                if (vk) {
+                    Surface(
+                        shape = settingsItemShape(rows - 1, rows),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth().testTag(VK_ACCOUNT_ROW_TAG)
+                    ) {
+                        SettingsEntryRow(
+                            iconRes = R.drawable.person_24px,
+                            title = stringResource(R.string.vk_account_title),
+                            subtitle = if (vkSessionActive) {
+                                vkDisplayName.ifBlank { stringResource(R.string.vk_account_status_active) }
+                            } else {
+                                stringResource(R.string.vk_account_status_required)
+                            },
+                            iconContainer = if (vkSessionActive) extended.successContainer
+                            else MaterialTheme.colorScheme.tertiaryContainer,
+                            iconTint = if (vkSessionActive) extended.onSuccessContainer
+                            else MaterialTheme.colorScheme.onTertiaryContainer,
+                            iconBitmap = vkAvatar,
+                            onClick = onOpenVkAccount
+                        )
+                    }
                 }
             }
         }
@@ -370,6 +397,8 @@ private fun CallLinkDialog(
         }
     )
 }
+
+const val VK_ACCOUNT_ROW_TAG = "vkAccountRow"
 
 /** Ширина попапа ссылок: три режима в ряд, «Параллель» без обрезки. */
 @Composable

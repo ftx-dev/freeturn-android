@@ -9,13 +9,32 @@ object VkLinkMode {
     fun normalize(raw: String): String = if (raw in VALUES) raw else SINGLE
 }
 
-/** Сохранённые ссылки: список, а если его ещё нет — одна старая строка. */
-fun ClientConfig.savedCallLinks(): List<String> {
+/** Ссылки VK: список, а если его ещё нет — одна старая строка. */
+fun ClientConfig.vkCallLinks(): List<String> {
     val listed = callLinks.map { it.trim() }.filter { it.isNotEmpty() }
     if (listed.isNotEmpty()) return listed
     val one = callLink.trim()
     return if (one.isEmpty()) emptyList() else listOf(one)
 }
+
+/** Ссылки сервиса [origin]; у VK и OK свои наборы, они не смешиваются. */
+fun ClientConfig.callLinksFor(origin: String): List<String> =
+    if (origin == ProviderOrigin.OK) okCallLinks.map { it.trim() }.filter { it.isNotEmpty() }
+    else vkCallLinks()
+
+/** Ссылки выбранного сервиса - их видит UI и получает ядро. */
+fun ClientConfig.savedCallLinks(): List<String> = callLinksFor(providerOrigin)
+
+/** Заменяет ссылки сервиса [origin], не трогая набор другого сервиса. */
+fun ClientConfig.withCallLinks(origin: String, links: List<String>): ClientConfig {
+    val cleaned = links.map { it.trim() }.filter { it.isNotEmpty() }
+    return if (origin == ProviderOrigin.OK) copy(okCallLinks = cleaned)
+    else copy(callLink = cleaned.firstOrNull().orEmpty(), callLinks = cleaned)
+}
+
+/** Аккаунт VK нужен только реле VK; OK и direct обходятся без него. */
+val ClientConfig.needsVkAccount: Boolean
+    get() = provider == Provider.RELAY && providerOrigin == ProviderOrigin.VK
 
 /**
  * Что уходит в ядро.
@@ -38,13 +57,18 @@ fun linksSentToCore(
 
 data class ClientConfig(
     val serverAddress: String = "",
+    /** Ссылка VK (исторически единственная). */
     val callLink: String = "",
-    /** Дополнительные ссылки. Пустой список значит «только [callLink]». */
+    /** Ссылки VK. Пустой список значит «только [callLink]». */
     val callLinks: List<String> = emptyList(),
     val linkMode: String = VkLinkMode.SINGLE,
     /** Сколько ссылок из списка отдать ядру в режиме параллельности. */
     val parallelLinkLimit: Int = 1,
     val provider: String = Provider.RELAY,
+    /** Сервис реле ([ProviderOrigin]); имеет смысл только при [Provider.RELAY]. */
+    val providerOrigin: String = ProviderOrigin.DEFAULT,
+    /** Ссылки OK Calls; [callLink]/[callLinks] - ссылки VK. */
+    val okCallLinks: List<String> = emptyList(),
     val threads: Int = DEFAULT_THREADS,
     val streamsPerCred: Int = DEFAULT_STREAMS_PER_CRED,
     val useUdp: Boolean = false,

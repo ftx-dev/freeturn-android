@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freeturn.app.data.AppPreferences
 import com.freeturn.app.data.config.ClientConfig
+import com.freeturn.app.data.config.withCallLinks
+import com.freeturn.app.data.config.vkCallLinks
+import com.freeturn.app.data.config.ProviderOrigin
 import com.freeturn.app.data.config.VkLinkMode
-import com.freeturn.app.data.config.savedCallLinks
 import com.freeturn.app.data.config.KcpProfile
 import com.freeturn.app.data.config.ObfProfile
 import com.freeturn.app.data.server.Server
@@ -115,34 +117,38 @@ class ServerConfigViewModel(
         }
     }
 
+    /** Ссылки уходят в набор выбранного сервиса; набор другого сервиса не трогаем. */
     fun setActiveCallLinks(links: List<String>, mode: String, parallelLimit: Int) {
-        val cleaned = links.map { it.trim() }.filter { it.isNotEmpty() }
         updateActiveClient {
-            it.copy(
-                callLink = cleaned.firstOrNull().orEmpty(),
-                callLinks = cleaned,
+            it.withCallLinks(it.providerOrigin, links).copy(
                 linkMode = VkLinkMode.normalize(mode),
                 parallelLinkLimit = parallelLimit.coerceAtLeast(1),
             )
         }
     }
 
-    /** Одна ссылка заменяет список. В параллели и запасе она становится первой, остальные остаются. */
+    /**
+     * Ссылка, выпущенная аккаунтом VK, - всегда в набор VK. Одна ссылка заменяет список;
+     * в параллели и запасе она становится первой, остальные остаются.
+     */
     fun applyGeneratedLink(link: String) = updateActiveClient { cfg ->
-        val rest = cfg.savedCallLinks().filter { it != link }
+        val rest = cfg.vkCallLinks().filter { it != link }
         val next = if (VkLinkMode.normalize(cfg.linkMode) == VkLinkMode.SINGLE) {
             listOf(link)
         } else {
             listOf(link) + rest
         }
-        cfg.copy(
-            callLink = link,
-            callLinks = next,
+        // Применили ссылку VK - значит, подключаться через VK.
+        cfg.withCallLinks(ProviderOrigin.VK, next).copy(
+            providerOrigin = ProviderOrigin.VK,
             parallelLinkLimit = cfg.parallelLinkLimit.coerceAtMost(next.size.coerceAtLeast(1)),
         )
     }
 
     fun setActiveProvider(provider: String) = updateActiveClient { it.copy(provider = provider) }
+
+    fun setActiveProviderOrigin(origin: String) =
+        updateActiveClient { it.copy(providerOrigin = ProviderOrigin.normalize(origin)) }
 
     fun setSplitTunnelMode(value: String) {
         viewModelScope.launch { prefs.setSplitTunnelRule(mode = value) }

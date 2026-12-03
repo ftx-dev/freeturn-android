@@ -17,6 +17,11 @@ data class CoreConfigJson(
     val clientId: String,
     val subUrl: String,
     val provider: String,
+    /**
+     * `-provider-origin` ядра: сервис реле (vk.ru | ok.ru). Только для relay -
+     * с direct ядро его отвергает, поэтому там null и поле не уходит.
+     */
+    val providerOrigin: String? = null,
     val routes: Boolean,
     val turn: Turn,
     val proxy: Proxy,
@@ -124,6 +129,7 @@ fun ClientConfig.toCoreJson(
             // Подписок в приложении нет: узел всегда задан руками или ссылкой.
             subUrl = "",
             provider = provider,
+            providerOrigin = if (provider == Provider.RELAY) providerOrigin else null,
             // Маршрутами на Android рулит VpnService.
             routes = false,
             turn = CoreConfigJson.Turn(
