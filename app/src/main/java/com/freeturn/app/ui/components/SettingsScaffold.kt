@@ -71,11 +71,15 @@ fun SettingsFieldSlot(
 }
 
 @Composable
-fun SettingsControlLabel(title: String, desc: String? = null) {
+fun SettingsControlLabel(title: String, desc: String? = null, enabled: Boolean = true) {
+    val titleColor = if (enabled) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    val descColor = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
         if (desc != null) {
-            Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(desc, style = MaterialTheme.typography.bodyMedium, color = descColor)
         }
     }
 }

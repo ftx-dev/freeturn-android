@@ -61,15 +61,17 @@ fun SettingsSliderRow(
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
     onTick: () -> Unit,
-    hint: String? = null
+    hint: String? = null,
+    enabled: Boolean = true
 ) {
     var lastInt by remember { mutableIntStateOf(value.roundToInt()) }
     val state = remember(valueRange) { SliderState(value = value, trackRange = valueRange) }
     // Источник правды - value снаружи (правку может откатить coerce родителя).
     SideEffect { state.value = value }
-    SettingsControlLabel(title = valueLabel, desc = hint)
+    SettingsControlLabel(title = valueLabel, desc = hint, enabled = enabled)
     Slider(
         state = state,
+        enabled = enabled,
         onValueChange = {
             val newInt = it.roundToInt()
             if (newInt != lastInt) {

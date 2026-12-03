@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,12 +50,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.freeturn.app.R
 import com.freeturn.app.ui.components.ChoiceOption
 import com.freeturn.app.ui.components.ConnectedChoiceRow
@@ -328,6 +334,8 @@ private fun CallLinkDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.width(callLinkDialogWidth()),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(stringResource(R.string.call_link_label)) },
         text = {
             Column(
@@ -361,5 +369,22 @@ private fun CallLinkDialog(
             TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
+}
+
+/** Ширина попапа ссылок: три режима в ряд, «Параллель» без обрезки. */
+@Composable
+private fun callLinkDialogWidth(): Dp {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val widest = listOf(
+        stringResource(R.string.vk_links_mode_single),
+        stringResource(R.string.vk_links_mode_parallel),
+        stringResource(R.string.vk_links_mode_fallback),
+    ).maxOf { measurer.measure(it, style = style, maxLines = 1).size.width }
+    val screen = LocalConfiguration.current.screenWidthDp.dp
+    val raw = with(LocalDensity.current) { widest.toDp() } + 32.dp
+    val needed = raw * 3 + 4.dp + 48.dp + 8.dp
+    val cap = minOf(560.dp, (screen - 16.dp).coerceAtLeast(280.dp))
+    return needed.coerceIn(280.dp, cap)
 }
 
