@@ -51,6 +51,7 @@ fun SettingsScreen(
     vkAvatarPath: String = "",
     onOpenVkAccount: () -> Unit,
     okAccount: Boolean = false,
+    showAccount: Boolean = true,
     onOpenServers: () -> Unit,
     onOpenApp: () -> Unit,
     onOpenAdvanced: () -> Unit,
@@ -85,7 +86,7 @@ fun SettingsScreen(
                     .padding(horizontal = Spacing.lg, vertical = Spacing.md),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg)
             ) {
-                SettingsCard {
+                if (showAccount) SettingsCard {
                     SettingsEntryRow(
                         iconRes = R.drawable.person_24px,
                         title = stringResource(if (okAccount) R.string.ok_account_title else R.string.vk_account_title),

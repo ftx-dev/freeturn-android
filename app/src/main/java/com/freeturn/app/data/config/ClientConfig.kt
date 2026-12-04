@@ -18,9 +18,11 @@ fun ClientConfig.vkCallLinks(): List<String> {
 }
 
 /** Ссылки сервиса [origin]; у VK и OK свои наборы, они не смешиваются. */
-fun ClientConfig.callLinksFor(origin: String): List<String> =
-    if (origin == ProviderOrigin.OK) okCallLinks.map { it.trim() }.filter { it.isNotEmpty() }
-    else vkCallLinks()
+fun ClientConfig.callLinksFor(origin: String): List<String> = when (origin) {
+    ProviderOrigin.OK -> okCallLinks.map { it.trim() }.filter { it.isNotEmpty() }
+    ProviderOrigin.TELEMOST -> telemostCallLinks.map { it.trim() }.filter { it.isNotEmpty() }
+    else -> vkCallLinks()
+}
 
 /** Ссылки выбранного сервиса - их видит UI и получает ядро. */
 fun ClientConfig.savedCallLinks(): List<String> = callLinksFor(providerOrigin)
@@ -28,8 +30,11 @@ fun ClientConfig.savedCallLinks(): List<String> = callLinksFor(providerOrigin)
 /** Заменяет ссылки сервиса [origin], не трогая набор другого сервиса. */
 fun ClientConfig.withCallLinks(origin: String, links: List<String>): ClientConfig {
     val cleaned = links.map { it.trim() }.filter { it.isNotEmpty() }
-    return if (origin == ProviderOrigin.OK) copy(okCallLinks = cleaned)
-    else copy(callLink = cleaned.firstOrNull().orEmpty(), callLinks = cleaned)
+    return when (origin) {
+        ProviderOrigin.OK -> copy(okCallLinks = cleaned)
+        ProviderOrigin.TELEMOST -> copy(telemostCallLinks = cleaned)
+        else -> copy(callLink = cleaned.firstOrNull().orEmpty(), callLinks = cleaned)
+    }
 }
 
 /** Аккаунт VK нужен только реле VK. */
@@ -73,6 +78,8 @@ data class ClientConfig(
     val providerOrigin: String = ProviderOrigin.DEFAULT,
     /** Ссылки OK Calls; [callLink]/[callLinks] - ссылки VK. */
     val okCallLinks: List<String> = emptyList(),
+    /** Ссылки Яндекс Телемоста (анонимный вход). */
+    val telemostCallLinks: List<String> = emptyList(),
     val threads: Int = DEFAULT_THREADS,
     val streamsPerCred: Int = DEFAULT_STREAMS_PER_CRED,
     val useUdp: Boolean = false,

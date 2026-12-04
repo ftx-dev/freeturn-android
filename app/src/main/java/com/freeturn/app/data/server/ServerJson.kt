@@ -65,6 +65,7 @@ internal object ServerJson {
             put("provider", p.client.provider)
             put("providerOrigin", p.client.providerOrigin)
             put("okCallLinks", JSONArray(p.client.okCallLinks))
+            put("telemostCallLinks", JSONArray(p.client.telemostCallLinks))
             put("threads", p.client.threads)
             put("streamsPerCred", p.client.streamsPerCred)
             put("useUdp", p.client.useUdp)
@@ -132,6 +133,9 @@ internal object ServerJson {
                 },
                 // Сохранено до поддержки OK - это был VK: настройку пользователя не меняем.
                 providerOrigin = ProviderOrigin.normalize(cliO.optString("providerOrigin")),
+                telemostCallLinks = cliO.optJSONArray("telemostCallLinks")?.let { arr ->
+                    List(arr.length()) { arr.optString(it) }.map { it.trim() }.filter { it.isNotEmpty() }
+                } ?: emptyList(),
                 okCallLinks = cliO.optJSONArray("okCallLinks")?.let { arr ->
                     (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
                 }.orEmpty(),

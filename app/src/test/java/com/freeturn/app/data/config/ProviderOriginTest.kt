@@ -25,6 +25,8 @@ class ProviderOriginTest {
         assertEquals(ProviderOrigin.OK, ProviderOrigin.fromLink(ok))
         assertEquals(ProviderOrigin.OK, ProviderOrigin.fromLink("  ok.ru/joincall/x "))
         assertEquals(ProviderOrigin.OK, ProviderOrigin.fromLink("https://m.odnoklassniki.ru/joincall/x"))
+        assertEquals(ProviderOrigin.TELEMOST, ProviderOrigin.fromLink("https://telemost.yandex.ru/j/52184290385408"))
+        assertEquals(ProviderOrigin.TELEMOST, ProviderOrigin.fromLink("telemost.yandex.com/j/x"))
     }
 
     @Test
@@ -53,7 +55,8 @@ class ProviderOriginTest {
         assertEquals(ProviderOrigin.VK, ProviderOrigin.normalize(""))
         assertEquals(ProviderOrigin.VK, ProviderOrigin.normalize("x"))
         assertEquals(ProviderOrigin.OK, ProviderOrigin.normalize("ok.ru"))
-        assertEquals(ProviderOrigin.OK, ClientConfig().providerOrigin)
+        assertEquals(ProviderOrigin.TELEMOST, ProviderOrigin.normalize("telemost.yandex.ru"))
+        assertEquals(ProviderOrigin.TELEMOST, ClientConfig().providerOrigin)
     }
 
     @Test

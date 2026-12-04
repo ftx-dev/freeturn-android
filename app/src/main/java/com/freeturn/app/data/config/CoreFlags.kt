@@ -32,21 +32,23 @@ object Provider {
 /**
  * Сервис звонков, через TURN-реле которого идёт режим [Provider.RELAY]
  * (`providerOrigin` в config.ClientJSON = `-provider-origin` ядра).
- * VK требует веб-сессию аккаунта, OK входит в звонок гостем.
+ * VK и OK требуют веб-сессию аккаунта, Телемост входит в конференцию гостем.
  */
 object ProviderOrigin {
     const val VK = "vk.ru"
     const val OK = "ok.ru"
-    val VALUES = listOf(VK, OK)
+    const val TELEMOST = "telemost.yandex.ru"
+    val VALUES = listOf(VK, OK, TELEMOST)
 
-    /** Новая установка: реле OK без аккаунта. */
-    const val DEFAULT = OK
+    /** Новая установка: реле Телемоста - анонимный вход без аккаунта. */
+    const val DEFAULT = TELEMOST
 
     /** Конфиги до поддержки OK были только VK: пустое и незнакомое значение - VK. */
-    fun normalize(raw: String?): String = if (raw == OK) OK else VK
+    fun normalize(raw: String?): String = if (raw in VALUES) raw!! else VK
 
     private val VK_HOSTS = listOf("vk.ru", "vk.com")
     private val OK_HOSTS = listOf("ok.ru", "odnoklassniki.ru")
+    private val TELEMOST_HOSTS = listOf("telemost.yandex.ru", "telemost.yandex.com")
 
     /**
      * Хост ссылки на звонок: разбор URI, а не поиск подстроки. Ссылка без схемы
@@ -70,6 +72,7 @@ object ProviderOrigin {
         return when {
             matches(VK_HOSTS) -> VK
             matches(OK_HOSTS) -> OK
+            matches(TELEMOST_HOSTS) -> TELEMOST
             else -> null
         }
     }

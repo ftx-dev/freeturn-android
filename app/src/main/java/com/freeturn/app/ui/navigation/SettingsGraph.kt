@@ -21,6 +21,7 @@ import com.freeturn.app.ui.screens.settings.SettingsScreen
 import com.freeturn.app.ui.screens.sshsetup.SshSetupScreen
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
 import com.freeturn.app.data.config.needsOkAccount
+import com.freeturn.app.data.config.needsVkAccount
 import com.freeturn.app.viewmodel.proxy.OkAuthViewModel
 import com.freeturn.app.viewmodel.proxy.VkAuthViewModel
 import com.freeturn.app.viewmodel.server.ServerConfigViewModel
@@ -44,12 +45,14 @@ internal fun NavGraphBuilder.settingsGraph(
             val clientConfig by serverConfigViewModel.clientConfig.collectAsStateWithLifecycle()
             // Строка аккаунта переключается на OK, когда у активного сервера выбран OK.
             val ok = clientConfig.needsOkAccount
+            val needsAccount = clientConfig.needsVkAccount || clientConfig.needsOkAccount
             SettingsScreen(
                 vkSessionActive = if (ok) okAuth.sessionActive else vkAuth.sessionActive,
                 vkDisplayName = if (ok) "" else vkAuth.profile.displayName,
                 vkAvatarPath = if (ok) "" else vkAuth.profile.avatarPath,
                 onOpenVkAccount = if (ok) okAuthViewModel::openAccountSheet else vkAuthViewModel::openAccountSheet,
                 okAccount = ok,
+                showAccount = needsAccount,
                 onOpenServers = { navController.navigate(ServersList) },
                 onOpenApp = { navController.navigate(AppSettings) },
                 onOpenAdvanced = { navController.navigate(Advanced) },

@@ -19,7 +19,11 @@ import com.freeturn.app.data.config.ProviderOrigin
 
 @Composable
 fun providerOriginLabel(origin: String): String = stringResource(
-    if (origin == ProviderOrigin.OK) R.string.provider_origin_ok else R.string.provider_origin_vk
+    when (origin) {
+        ProviderOrigin.OK -> R.string.provider_origin_ok
+        ProviderOrigin.TELEMOST -> R.string.provider_origin_telemost
+        else -> R.string.provider_origin_vk
+    }
 )
 
 /**

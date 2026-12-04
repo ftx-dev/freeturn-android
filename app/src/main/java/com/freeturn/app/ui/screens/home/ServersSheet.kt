@@ -280,10 +280,11 @@ private fun ProviderPicker(
                     fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
         ) {
             SettingsGroup {
-                // Генерация ссылки - только у VK; строка аккаунта показывает аккаунт выбранного сервиса.
+                // Генерация ссылки - только у VK; строка аккаунта - у VK и OK (Телемост анонимный).
                 val vk = origin == ProviderOrigin.VK
                 val showGenerate = vk && canGenerate
-                val rows = 3 + (if (showGenerate) 1 else 0)
+                val needsAccount = origin != ProviderOrigin.TELEMOST
+                val rows = 2 + (if (showGenerate) 1 else 0) + (if (needsAccount) 1 else 0)
                 Surface(
                     shape = settingsItemShape(0, rows),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -318,7 +319,7 @@ private fun ProviderPicker(
                         )
                     }
                 }
-                run {
+                if (needsAccount) {
                     Surface(
                         shape = settingsItemShape(rows - 1, rows),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,

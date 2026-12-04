@@ -672,7 +672,9 @@
     <string name="provider_origin_title">Call provider</string>
     <string name="provider_origin_vk">VK (vk.ru)</string>
     <string name="provider_origin_ok">OK (ok.ru)</string>
-    <string name="provider_origin_ok_hint">Guest sign-in, no account needed</string>
+    <string name="provider_origin_telemost">Telemost (telemost.yandex.ru)</string>
+    <string name="provider_origin_telemost_hint">Guest sign-in, no account needed</string>
+    <string name="provider_origin_ok_hint">Needs an OK account</string>
     <string name="import_call_link_unsupported">The call link must point to vk.ru or ok.ru</string>
     <string name="ok_account_title">OK account</string>
     <string name="ok_account_relogin">Sign in again</string>

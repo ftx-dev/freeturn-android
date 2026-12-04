@@ -704,7 +704,9 @@
     <string name="provider_origin_title">Провайдер звонков</string>
     <string name="provider_origin_vk">VK (vk.ru)</string>
     <string name="provider_origin_ok">OK (ok.ru)</string>
-    <string name="provider_origin_ok_hint">Гостевой вход, аккаунт не нужен</string>
+    <string name="provider_origin_telemost">Телемост (telemost.yandex.ru)</string>
+    <string name="provider_origin_telemost_hint">Анонимный вход, аккаунт не нужен</string>
+    <string name="provider_origin_ok_hint">Нужен вход в аккаунт OK</string>
     <string name="import_call_link_unsupported">Ссылка на звонок должна вести на vk.ru или ok.ru</string>
     <string name="ok_account_title">Аккаунт OK</string>
     <string name="ok_account_relogin">Войти заново</string>
