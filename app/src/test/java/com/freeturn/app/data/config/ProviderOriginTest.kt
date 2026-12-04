@@ -56,7 +56,7 @@ class ProviderOriginTest {
         assertEquals(ProviderOrigin.VK, ProviderOrigin.normalize("x"))
         assertEquals(ProviderOrigin.OK, ProviderOrigin.normalize("ok.ru"))
         assertEquals(ProviderOrigin.TELEMOST, ProviderOrigin.normalize("telemost.yandex.ru"))
-        assertEquals(ProviderOrigin.TELEMOST, ClientConfig().providerOrigin)
+        assertEquals(ProviderOrigin.OK, ClientConfig().providerOrigin)
     }
 
     @Test

@@ -40,8 +40,11 @@ object ProviderOrigin {
     const val TELEMOST = "telemost.yandex.ru"
     val VALUES = listOf(VK, OK, TELEMOST)
 
-    /** Новая установка: реле Телемоста - анонимный вход без аккаунта. */
-    const val DEFAULT = TELEMOST
+    /**
+     * Новая установка. Не Телемост: его TURN отвечает 403 Forbidden IP на релей к
+     * внешнему серверу, транспорт через SFU ещё не готов.
+     */
+    const val DEFAULT = OK
 
     /** Конфиги до поддержки OK были только VK: пустое и незнакомое значение - VK. */
     fun normalize(raw: String?): String = if (raw in VALUES) raw!! else VK
