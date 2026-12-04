@@ -13,7 +13,8 @@ sealed interface ServerHubState {
         val mode: String?,
         val obfProfile: String?,
         val version: String?,
-        val sshIp: String
+        val sshIp: String,
+        val foreign: Boolean = false
     ) : ServerHubState
     data object Failed : ServerHubState
     data object SyncOff : ServerHubState

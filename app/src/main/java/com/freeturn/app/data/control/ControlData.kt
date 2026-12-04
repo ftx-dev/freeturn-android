@@ -16,6 +16,8 @@ data class ProbeData(
     val arch: String = "",
     val method: String? = null,
     val version: String? = null,
+    /** Чья сборка стоит: "ftx" - наш форк, "upstream" - родительский репозиторий. */
+    val origin: String? = null,
     /** Нет install.conf - сервер не ставился этим установщиком (или старый, до proto 3). */
     val config: RemoteConfig? = null,
 )

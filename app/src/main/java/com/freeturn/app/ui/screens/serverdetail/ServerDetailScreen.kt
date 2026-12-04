@@ -190,6 +190,10 @@ fun ServerDetailScreen(
                         onRetry = {
                             HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                             serverViewModel.reconnectSsh()
+                        },
+                        onUpdate = {
+                            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                            serverViewModel.updateServer()
                         }
                     )
 

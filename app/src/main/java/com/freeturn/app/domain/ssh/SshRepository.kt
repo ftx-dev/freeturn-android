@@ -159,7 +159,8 @@ class SshRepository(context: Context, private val sshManager: SSHManager) {
                     running = d.running,
                     mode = if (d.running) c?.mode?.ifBlank { null } ?: ProxyMode.UDP else null,
                     obfProfile = if (d.running) c?.obfProfile else null,
-                    version = d.version
+                    version = d.version,
+                    foreign = d.origin == "upstream"
                 )
             }
             .onFailure { e -> _serverState.value = ServerState.Error(e.message ?: r.errorText()) }

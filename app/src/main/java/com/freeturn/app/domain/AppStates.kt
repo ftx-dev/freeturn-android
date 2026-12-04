@@ -19,7 +19,9 @@ sealed class ServerState {
         /** Режим живого сервера ("udp" | "tcp"); null - сервер не запущен. */
         val mode: String? = null,
         val obfProfile: String? = null,
-        val version: String? = null
+        val version: String? = null,
+        /** Стоит сборка родительского репозитория - предлагаем обновить до нашей. */
+        val foreign: Boolean = false
     ) : ServerState()
     data class Working(val operation: ServerOperation) : ServerState()
     data class Error(val message: String) : ServerState()

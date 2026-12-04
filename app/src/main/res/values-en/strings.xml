@@ -538,6 +538,9 @@
     <!-- Живой статус сервера в хабе -->
     <string name="hub_server_running">Server running</string>
     <string name="hub_server_stopped">Server stopped</string>
+    <string name="hub_foreign_build">Upstream build</string>
+    <string name="hub_foreign_build_desc">The server runs FreeTurn from the parent repository. The FreeTurnX build is fully compatible: settings and clients are kept.</string>
+    <string name="hub_foreign_build_update">Update to FreeTurnX</string>
     <string name="hub_connect_failed">Could not connect</string>
     <string name="hub_not_installed">Core not installed</string>
     <string name="hub_sync_off">Sync off</string>

@@ -569,6 +569,9 @@
     <!-- Живой статус сервера в хабе -->
     <string name="hub_server_running">Сервер работает</string>
     <string name="hub_server_stopped">Сервер остановлен</string>
+    <string name="hub_foreign_build">Сборка оригинального репозитория</string>
+    <string name="hub_foreign_build_desc">На сервере стоит FreeTurn из родительского репозитория. Сборка FreeTurnX полностью совместима: настройки и клиенты сохранятся.</string>
+    <string name="hub_foreign_build_update">Обновить до FreeTurnX</string>
     <string name="hub_connect_failed">Не удалось подключиться</string>
     <string name="hub_not_installed">Ядро не установлено</string>
     <string name="hub_sync_off">Синхронизация выключена</string>

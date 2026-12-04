@@ -58,7 +58,8 @@ internal fun ServerStatusCard(
     status: ServerHubState,
     syncOn: Boolean,
     onActivate: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onUpdate: () -> Unit
 ) {
     val reducedMotion = LocalReducedMotion.current
     // Sync OFF - live-фазы ядра (online/connecting/working/failed) нерелевантны: клиент с
@@ -94,7 +95,7 @@ internal fun ServerStatusCard(
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg)
             ) {
                 when (s) {
-                    is ServerHubState.Online -> OnlineContent(s)
+                    is ServerHubState.Online -> OnlineContent(s, onUpdate)
                     ServerHubState.Connecting -> BusyContent(stringResource(R.string.pill_connecting))
                     is ServerHubState.Working -> BusyContent(stringResource(s.operation.labelRes()))
                     ServerHubState.Failed -> FailedContent(onRetry)
@@ -193,7 +194,7 @@ private fun BusyContent(title: String) {
 }
 
 @Composable
-private fun OnlineContent(status: ServerHubState.Online) {
+private fun OnlineContent(status: ServerHubState.Online, onUpdate: () -> Unit) {
     val ext = MaterialTheme.extendedColorScheme
     val (color, title) = when {
         !status.installed -> ext.warning to stringResource(R.string.hub_not_installed)
@@ -201,6 +202,17 @@ private fun OnlineContent(status: ServerHubState.Online) {
         else -> MaterialTheme.colorScheme.onSurfaceVariant to stringResource(R.string.hub_server_stopped)
     }
     StatusHero(color = color, title = title)
+    // Сервер из родительского репозитория: совместим, обновление ставит нашу сборку поверх.
+    if (status.installed && status.foreign) {
+        StatusHero(
+            color = ext.warning,
+            title = stringResource(R.string.hub_foreign_build),
+            subtitle = stringResource(R.string.hub_foreign_build_desc)
+        )
+        Button(shapes = ButtonDefaults.shapes(), onClick = onUpdate, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.hub_foreign_build_update))
+        }
+    }
 }
 
 @Composable

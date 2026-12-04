@@ -53,7 +53,8 @@ class ServerViewModel(
                         mode = server.mode,
                         obfProfile = server.obfProfile,
                         version = server.version,
-                        sshIp = ssh.ip
+                        sshIp = ssh.ip,
+                        foreign = server.foreign
                     )
                 else -> ServerHubState.Connecting
             }
