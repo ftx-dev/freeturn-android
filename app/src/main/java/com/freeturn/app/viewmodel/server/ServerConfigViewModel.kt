@@ -107,14 +107,31 @@ class ServerConfigViewModel(
 
     fun updateServerClient(id: String, transform: (ClientConfig) -> ClientConfig) {
         viewModelScope.launch {
+            val before = telemostLinkOf(id)
             prefs.updateServer(id) { it.copy(client = transform(it.client)) }
+            pushTelemostIfChanged(id, before)
         }
     }
 
     private fun updateActiveClient(transform: (ClientConfig) -> ClientConfig) {
         viewModelScope.launch {
+            val before = telemostLinkOf(null)
             prefs.updateActiveServer { it.copy(client = transform(it.client)) }
+            pushTelemostIfChanged(null, before)
         }
+    }
+
+    /** null - активный сервер. */
+    private suspend fun telemostLinkOf(id: String?): String {
+        val snap = prefs.serversSnapshot.first()
+        val s = if (id == null) snap.active else snap.list.firstOrNull { it.id == id }
+        return s?.client?.telemostCallLinks?.firstOrNull().orEmpty()
+    }
+
+    /** Ссылка Телемоста живёт на сервере: правку в приложении сразу отдаём ему. */
+    private suspend fun pushTelemostIfChanged(id: String?, before: String) {
+        val after = telemostLinkOf(id)
+        if (after != before) orchestrator.pushTelemostLink(id, after)
     }
 
     /** Ссылки уходят в набор выбранного сервиса; набор другого сервиса не трогаем. */

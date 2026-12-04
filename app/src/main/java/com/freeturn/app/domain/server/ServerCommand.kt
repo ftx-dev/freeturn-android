@@ -18,6 +18,8 @@ sealed class ServerCommand {
         val update: Boolean = false,
         val bin: String = ""
     ) : ServerCommand()
+    /** Ссылка Телемоста на сервере; пустая - убрать. Без перезапуска сервера. */
+    data class TelemostLink(val link: String) : ServerCommand()
     data object Stop : ServerCommand()
     data class Logs(val tail: Int = 80) : ServerCommand()
     data object ClientList : ServerCommand()
@@ -33,6 +35,7 @@ sealed class ServerCommand {
             if (update) add("--update")
             if (bin.isNotEmpty()) add("--bin=$bin")
         }
+        is TelemostLink -> listOf("telemost-link", "--telemost-link=$link")
         is Stop -> listOf("stop")
         is Logs -> listOf("logs", "--tail=$tail")
         is ClientList -> listOf("client-list")
@@ -60,7 +63,9 @@ data class ApplyOptions(
     val kcp: KcpProfile = KcpProfile.DEFAULT,
     val obfProfile: String = ObfProfile.NONE,
     /** Пусто при включённой обфускации - ключ сгенерирует сервер и вернёт в ответе. */
-    val obfKey: String = ""
+    val obfKey: String = "",
+    /** Пустую не шлём: стёр бы ссылку сервера (убирают её командой [ServerCommand.TelemostLink]). */
+    val telemostLink: String = ""
 ) {
     fun toArgv(): List<String> = buildList {
         add("apply")
@@ -77,6 +82,7 @@ data class ApplyOptions(
         add("--obf-profile=$obfProfile")
         if (obfProfile != ObfProfile.NONE && obfKey.isNotBlank()) add("--obf-key=$obfKey")
         if (proxyMode == ProxyMode.TCP) addAll(kcpArgs(kcp))
+        if (telemostLink.isNotBlank()) add("--telemost-link=$telemostLink")
     }
 }
 
@@ -102,7 +108,8 @@ fun Server.applyOptions(): ApplyOptions = ApplyOptions(
     proxyMode = opts.proxyMode,
     kcp = opts.kcp,
     obfProfile = opts.obfProfile,
-    obfKey = opts.obfKey
+    obfKey = opts.obfKey,
+    telemostLink = client.telemostCallLinks.firstOrNull().orEmpty()
 )
 
 private const val DEFAULT_LISTEN_PORT = 56000

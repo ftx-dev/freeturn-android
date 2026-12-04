@@ -32,7 +32,8 @@ fun ClientConfig.withCallLinks(origin: String, links: List<String>): ClientConfi
     val cleaned = links.map { it.trim() }.filter { it.isNotEmpty() }
     return when (origin) {
         ProviderOrigin.OK -> copy(okCallLinks = cleaned)
-        ProviderOrigin.TELEMOST -> copy(telemostCallLinks = cleaned)
+        // Телемост - ровно одна ссылка, её источник - сервер.
+        ProviderOrigin.TELEMOST -> copy(telemostCallLinks = cleaned.take(1))
         else -> copy(callLink = cleaned.firstOrNull().orEmpty(), callLinks = cleaned)
     }
 }

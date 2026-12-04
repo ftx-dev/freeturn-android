@@ -221,6 +221,7 @@ internal fun ServersSheetContent(
             links = callLinks.ifEmpty { listOf("") },
             mode = linkMode,
             parallelLimit = parallelLinkLimit,
+            singleOnly = providerOrigin == ProviderOrigin.TELEMOST,
             onSave = { links, mode, limit ->
                 showCallLinkDialog = false
                 onSaveCallLinks(links, mode, limit)
@@ -352,6 +353,7 @@ private fun CallLinkDialog(
     links: List<String>,
     mode: String,
     parallelLimit: Int,
+    singleOnly: Boolean,
     onSave: (List<String>, String, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -377,6 +379,7 @@ private fun CallLinkDialog(
                     parallelLimit = editLimit,
                     privacyMode = false,
                     showHints = false,
+                    singleOnly = singleOnly,
                     onLinks = { editLinks = it },
                     onMode = { editMode = it },
                     onParallelLimit = { editLimit = it },

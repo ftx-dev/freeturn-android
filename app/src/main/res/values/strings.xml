@@ -214,6 +214,7 @@
     <string name="vk_links_hint_single">В звонок уходит только первая ссылка.</string>
     <string name="vk_links_hint_parallel">Ссылки делят потоки. Ползунок задаёт, сколько первых взять.</string>
     <string name="vk_links_hint_fallback">Если ссылка не отвечает, берётся следующая из списка.</string>
+    <string name="telemost_link_hint">Ссылка хранится на сервере: правка уходит на подключённый сервер, а при подключении приложение берёт ссылку с сервера.</string>
     <string name="call_link_placeholder" translatable="false">https://site.ru/call/…</string>
     <string name="call_link_support">Звонки -> Создать -> Скопировать ссылку (не нажимайте \"Завершить\")</string>
     <string name="paste">Вставить</string>

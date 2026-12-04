@@ -1,6 +1,8 @@
 package com.freeturn.app.domain.proxy
 
 import com.freeturn.app.data.AppPreferences
+import com.freeturn.app.data.config.ProviderOrigin
+import com.freeturn.app.data.config.withCallLinks
 import com.freeturn.app.data.server.Server
 import com.freeturn.app.domain.ServerState
 import com.freeturn.app.domain.server.applyOptions
@@ -29,6 +31,15 @@ class ProxyOrchestrator(
     // Два рестарта пары подряд не должны переплетать stop/start.
     private val pairMutex = Mutex()
     private var syncJob: Job? = null
+
+    init {
+        // Ссылку Телемоста задаёт сервер: каждый probe подтягивает её в профили этого хоста.
+        scope.launch {
+            sshRepository.serverState.collect { st ->
+                (st as? ServerState.Known)?.takeIf { it.installed }?.let { syncTelemostLink(it.telemostLink) }
+            }
+        }
+    }
 
     /**
      * Отложенный рестарт пары сервер+клиент после правки опций: правки летят пачками,
@@ -123,6 +134,43 @@ class ProxyOrchestrator(
 
     fun restartProxyIfRunning() {
         launcher.restartIfRunning()
+    }
+
+    /** Правка ссылки Телемоста в приложении уходит на подключённый сервер (без его перезапуска). */
+    fun pushTelemostLink(serverId: String?, link: String) {
+        scope.launch {
+            val ssh = sshRepository.activeSshConfig ?: return@launch
+            val snap = prefs.serversSnapshot.first()
+            val s = (serverId?.let { id -> snap.list.firstOrNull { it.id == id } } ?: snap.active)
+                ?: return@launch
+            if (!s.ssh.sameHost(ssh) || !s.client.syncServerSwitches) return@launch
+            sshRepository.setTelemostLink(link)
+        }
+    }
+
+    /**
+     * Ссылка сервера перекрывает локальную во всех профилях этого хоста. Сервер без ссылки
+     * получает ссылку активного профиля - иначе её не было бы ни у кого.
+     */
+    private suspend fun syncTelemostLink(serverLink: String) {
+        val ssh = sshRepository.activeSshConfig ?: return
+        val snap = prefs.serversSnapshot.first()
+        val hostProfiles = snap.list.filter { it.ssh.sameHost(ssh) && it.client.syncServerSwitches }
+        if (hostProfiles.isEmpty()) return
+        if (serverLink.isBlank()) {
+            val local = (snap.active?.takeIf { a -> hostProfiles.any { it.id == a.id } } ?: hostProfiles.first())
+                .client.telemostCallLinks.firstOrNull()
+            if (!local.isNullOrBlank()) sshRepository.setTelemostLink(local)
+            return
+        }
+        var activeUsesIt = false
+        hostProfiles.filter { it.client.telemostCallLinks.firstOrNull() != serverLink }.forEach { s ->
+            prefs.updateServer(s.id) {
+                it.copy(client = it.client.withCallLinks(ProviderOrigin.TELEMOST, listOf(serverLink)))
+            }
+            if (s.id == snap.activeId && s.client.providerOrigin == ProviderOrigin.TELEMOST) activeUsesIt = true
+        }
+        if (activeUsesIt) restartProxyIfRunning()
     }
 
     private companion object {

@@ -24,6 +24,14 @@ class ControlResponseParserTest {
     }
 
     @Test
+    fun `probe carries origin and telemost link`() {
+        val raw = """{"proto":3,"result":"ok","data":{"installed":true,"running":true,"euid":0,"arch":"x86_64","method":"systemd","version":"latest","origin":"upstream","config":{"method":"systemd","backend":"new","connect":"","host":"h","listen_port":56000,"wg_port":51820,"wg_net":"10.13.13.0/24","mode":"udp","obf_profile":"none","obf_key":"","version":"latest","telemost_link":"https://telemost.yandex.ru/j/1"}},"logs":[]}"""
+        val d = ControlJson.decode<ProbeData>(ControlResponseParser.parse(raw).data)
+        assertEquals("upstream", d.origin)
+        assertEquals("https://telemost.yandex.ru/j/1", d.config?.telemostLink)
+    }
+
+    @Test
     fun `probe without install conf has no config`() {
         val raw = """{"proto":3,"result":"ok","data":{"installed":false,"running":false,"euid":0,"arch":"aarch64"},"logs":[]}"""
         val d = ControlJson.decode<ProbeData>(ControlResponseParser.parse(raw).data)

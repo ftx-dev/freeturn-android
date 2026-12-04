@@ -54,6 +54,17 @@ class ServerCommandTest {
     }
 
     @Test
+    fun `telemost link is sent only when set and has its own command`() {
+        val base = ApplyOptions(method = ServerMethod.SYSTEMD, backend = ServerBackend.NEW, listenPort = 56000)
+        // Пустую ссылку apply не шлёт: иначе стёр бы ссылку сервера.
+        assertFalse(base.toArgv().any { it.startsWith("--telemost-link") })
+        val link = "https://telemost.yandex.ru/j/52184290385408"
+        assertTrue("--telemost-link=$link" in base.copy(telemostLink = link).toArgv())
+        assertEquals(listOf("telemost-link", "--telemost-link=$link"), ServerCommand.TelemostLink(link).toArgv())
+        assertEquals(listOf("telemost-link", "--telemost-link="), ServerCommand.TelemostLink("").toArgv())
+    }
+
+    @Test
     fun `apply update flags go after config`() {
         val opts = ApplyOptions(method = ServerMethod.DOCKER, backend = ServerBackend.NEW, listenPort = 56000)
         assertEquals(opts.toArgv(), ServerCommand.Apply(opts).toArgv())

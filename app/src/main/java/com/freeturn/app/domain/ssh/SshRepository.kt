@@ -160,7 +160,8 @@ class SshRepository(context: Context, private val sshManager: SSHManager) {
                     mode = if (d.running) c?.mode?.ifBlank { null } ?: ProxyMode.UDP else null,
                     obfProfile = if (d.running) c?.obfProfile else null,
                     version = d.version,
-                    foreign = d.origin == "upstream"
+                    foreign = d.origin == "upstream",
+                    telemostLink = c?.telemostLink.orEmpty()
                 )
             }
             .onFailure { e -> _serverState.value = ServerState.Error(e.message ?: r.errorText()) }
@@ -189,6 +190,15 @@ class SshRepository(context: Context, private val sshManager: SSHManager) {
             .onSuccess { checkServerStateLocked(cfg, silent = true) }
             .onFailure { _serverState.value = ServerState.Error(result.errorText()) }
             .getOrNull()
+    }
+
+    /** Только ссылка Телемоста: сервер не перезапускается. */
+    suspend fun setTelemostLink(link: String): Boolean = mutex.withLock {
+        val cfg = activeSshConfig ?: return@withLock false
+        if (cfg.ip.isEmpty()) return@withLock false
+        val r = runCmd(cfg, "Ссылка Телемоста", ServerCommand.TelemostLink(link))
+        if (r.isOk) checkServerStateLocked(cfg, silent = true)
+        r.isOk
     }
 
     suspend fun stopServer() = mutex.withLock {

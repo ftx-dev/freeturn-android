@@ -35,6 +35,7 @@ data class RemoteConfig(
     @SerialName("obf_profile") val obfProfile: String = "",
     @SerialName("obf_key") val obfKey: String = "",
     val version: String = "",
+    @SerialName("telemost_link") val telemostLink: String = "",
 )
 
 @Serializable

@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freeturn.app.R
 import com.freeturn.app.data.config.ClientConfig
 import com.freeturn.app.data.config.Provider
+import com.freeturn.app.data.config.ProviderOrigin
 import com.freeturn.app.data.config.VkLinkMode
 import com.freeturn.app.data.config.savedCallLinks
 import com.freeturn.app.data.config.callLinksFor
@@ -242,6 +243,7 @@ fun ClientSetupScreen(
                                 onLinks = { callLinks = it; fieldsDirty = true },
                                 onMode = { linkMode = it; fieldsDirty = true },
                                 onParallelLimit = { parallelLimit = it; fieldsDirty = true },
+                                singleOnly = linksOrigin == ProviderOrigin.TELEMOST,
                             )
                         }
                     }

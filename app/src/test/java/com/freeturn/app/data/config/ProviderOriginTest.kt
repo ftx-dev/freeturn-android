@@ -92,4 +92,12 @@ class ProviderOriginTest {
         ).jsonObject
         assertFalse(direct.containsKey("providerOrigin"))
     }
+
+    @Test
+    fun `telemost keeps a single link and leaves other sets alone`() {
+        val cfg = ClientConfig(okCallLinks = listOf("https://ok.ru/joincall/a"))
+            .withCallLinks(ProviderOrigin.TELEMOST, listOf("https://telemost.yandex.ru/j/1", " https://telemost.yandex.ru/j/2 "))
+        assertEquals(listOf("https://telemost.yandex.ru/j/1"), cfg.telemostCallLinks)
+        assertEquals(listOf("https://ok.ru/joincall/a"), cfg.okCallLinks)
+    }
 }

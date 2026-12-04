@@ -40,23 +40,28 @@ fun VkLinksEditor(
     onParallelLimit: (Int) -> Unit,
     modifier: Modifier = Modifier,
     showHints: Boolean = true,
+    /** Ровно одна ссылка без выбора режима (Телемост: ссылку задаёт сервер). */
+    singleOnly: Boolean = false,
 ) {
     val context = LocalContext.current
+    val mode = if (singleOnly) VkLinkMode.SINGLE else mode
     val shown = links.ifEmpty { listOf("") }
     val editable = if (mode == VkLinkMode.SINGLE) shown.take(1) else shown
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(if (showHints) Spacing.md else Spacing.xs),
     ) {
-        ConnectedChoiceRow(
-            options = listOf(
-                ChoiceOption(VkLinkMode.SINGLE, stringResource(R.string.vk_links_mode_single)),
-                ChoiceOption(VkLinkMode.PARALLEL, stringResource(R.string.vk_links_mode_parallel)),
-                ChoiceOption(VkLinkMode.FALLBACK, stringResource(R.string.vk_links_mode_fallback)),
-            ),
-            selected = VkLinkMode.normalize(mode),
-            onSelect = onMode,
-        )
+        if (!singleOnly) {
+            ConnectedChoiceRow(
+                options = listOf(
+                    ChoiceOption(VkLinkMode.SINGLE, stringResource(R.string.vk_links_mode_single)),
+                    ChoiceOption(VkLinkMode.PARALLEL, stringResource(R.string.vk_links_mode_parallel)),
+                    ChoiceOption(VkLinkMode.FALLBACK, stringResource(R.string.vk_links_mode_fallback)),
+                ),
+                selected = VkLinkMode.normalize(mode),
+                onSelect = onMode,
+            )
+        }
         editable.forEachIndexed { index, value ->
             val canRemove = mode != VkLinkMode.SINGLE && editable.size > 1 && !privacyMode
             LabeledTextField(
@@ -130,9 +135,10 @@ fun VkLinksEditor(
         if (showHints) {
             Text(
                 stringResource(
-                    when (mode) {
-                        VkLinkMode.PARALLEL -> R.string.vk_links_hint_parallel
-                        VkLinkMode.FALLBACK -> R.string.vk_links_hint_fallback
+                    when {
+                        singleOnly -> R.string.telemost_link_hint
+                        mode == VkLinkMode.PARALLEL -> R.string.vk_links_hint_parallel
+                        mode == VkLinkMode.FALLBACK -> R.string.vk_links_hint_fallback
                         else -> R.string.vk_links_hint_single
                     },
                 ),

@@ -203,6 +203,7 @@
     <string name="vk_links_hint_single">Only the first link is used.</string>
     <string name="vk_links_hint_parallel">Links share the streams. The slider sets how many of the first ones to use.</string>
     <string name="vk_links_hint_fallback">If a link does not answer, the next one in the list is tried.</string>
+    <string name="telemost_link_hint">The link is stored on the server: edits go to the connected server, and on connect the app takes the link from the server.</string>
     <string name="call_link_support">Calls -> Create -> Copy link (do not press \"End\")</string>
     <string name="paste">Paste</string>
     <string name="local_listen_address">Local listen address</string>

@@ -21,7 +21,9 @@ sealed class ServerState {
         val obfProfile: String? = null,
         val version: String? = null,
         /** Стоит сборка родительского репозитория - предлагаем обновить до нашей. */
-        val foreign: Boolean = false
+        val foreign: Boolean = false,
+        /** Ссылка Телемоста, которую хранит сервер; пусто - не задана. */
+        val telemostLink: String = ""
     ) : ServerState()
     data class Working(val operation: ServerOperation) : ServerState()
     data class Error(val message: String) : ServerState()
