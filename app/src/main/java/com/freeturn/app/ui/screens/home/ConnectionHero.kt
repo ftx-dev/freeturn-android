@@ -396,7 +396,8 @@ private fun StatsPill(
     reducedMotion: Boolean
 ) {
     val counts = when {
-        !showStreams || !status.busy -> null
+        // Один поток (direct, Телемост) - счётчик ничего не сообщает, как в direct.
+        !showStreams || !status.busy || status.total == 1 -> null
         status.total > 0 -> "${status.active}/${status.total}"
         status.phase == ProxyPhase.Connected -> "${status.active}"
         else -> null

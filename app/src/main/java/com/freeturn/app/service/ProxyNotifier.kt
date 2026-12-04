@@ -179,7 +179,8 @@ class ProxyNotifier(private val service: Service) {
     }
 
     private fun streamsText(status: ProxyStatus): String? =
-        if (status.total > 0) String.format(
+        // Один поток (direct, Телемост) - без счётчика.
+        if (status.total > 1) String.format(
             Locale.US,
             service.getString(R.string.notif_proxy_threads_format),
             status.active,
