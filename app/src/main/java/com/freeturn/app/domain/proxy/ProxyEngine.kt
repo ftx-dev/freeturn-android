@@ -152,6 +152,32 @@ class ProxyEngine(
             }
         }
 
+    /** Есть ли сохранённая сессия учётной записи OK (`ok_session.json`). */
+    suspend fun hasOkSession(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureStateDir()
+            Mobile.hasOKSession()
+        }.getOrDefault(false)
+    }
+
+    /** Сохраняет веб-сессию OK; ядро возьмёт её при следующем подключении. */
+    suspend fun setOkSession(cookies: String, userAgent: String): Result<Unit> =
+        withContext(Dispatchers.IO + NonCancellable) {
+            runCatching {
+                ensureStateDir()
+                Mobile.setOKSession(cookies, userAgent)
+            }.onSuccess { log.add("Сессия аккаунта OK сохранена") }
+        }
+
+    /** Удаляет сохранённую веб-сессию OK. */
+    suspend fun clearOkSession(): Result<Unit> =
+        withContext(Dispatchers.IO + NonCancellable) {
+            runCatching {
+                ensureStateDir()
+                Mobile.clearOKSession()
+            }.onSuccess { log.add("Сессия аккаунта OK очищена") }
+        }
+
     /** Удаляет сохранённую веб-сессию VK в памяти ядра и на диске. */
     suspend fun clearVkSession(): Result<Unit> =
         withContext(Dispatchers.IO + NonCancellable) {

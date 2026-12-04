@@ -54,6 +54,9 @@ import com.freeturn.app.ui.screens.vkauth.VkAuthWebViewDialog
 import com.freeturn.app.ui.screens.vkauth.VkManualCookiesDialog
 import com.freeturn.app.ui.theme.LocalReducedMotion
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
+import com.freeturn.app.ui.screens.okauth.OkAccountDialog
+import com.freeturn.app.ui.screens.okauth.OkAuthWebViewDialog
+import com.freeturn.app.viewmodel.proxy.OkAuthViewModel
 import com.freeturn.app.viewmodel.proxy.VkAuthViewModel
 import com.freeturn.app.viewmodel.server.ServerConfigViewModel
 import com.freeturn.app.viewmodel.server.ServerViewModel
@@ -73,6 +76,7 @@ fun AppNavigation(
     settingsViewModel: SettingsViewModel = koinViewModel(),
     proxyViewModel: ProxyViewModel = koinViewModel(),
     vkAuthViewModel: VkAuthViewModel = koinViewModel(),
+    okAuthViewModel: OkAuthViewModel = koinViewModel(),
     serverViewModel: ServerViewModel = koinViewModel(),
     serverConfigViewModel: ServerConfigViewModel = koinViewModel()
 ) {
@@ -90,6 +94,7 @@ fun AppNavigation(
 
     val status by proxyViewModel.status.collectAsStateWithLifecycle()
     val vkAuth by vkAuthViewModel.state.collectAsStateWithLifecycle()
+    val okAuth by okAuthViewModel.state.collectAsStateWithLifecycle()
     val initialTgSubscribeShown by settingsViewModel.initialTgSubscribeShown.collectAsStateWithLifecycle()
     val initialSuppressTgPrompt by settingsViewModel.initialSuppressTgPrompt.collectAsStateWithLifecycle()
     val nerdMode by settingsViewModel.nerdMode.collectAsStateWithLifecycle()
@@ -165,6 +170,7 @@ fun AppNavigation(
                 settingsViewModel = settingsViewModel,
                 proxyViewModel = proxyViewModel,
                 vkAuthViewModel = vkAuthViewModel,
+                okAuthViewModel = okAuthViewModel,
                 serverViewModel = serverViewModel,
                 serverConfigViewModel = serverConfigViewModel
             )
@@ -174,6 +180,23 @@ fun AppNavigation(
     ImportSheet(
         onImported = { navController.navigateToTab(HomeGraph) }
     )
+
+    if (okAuth.sheetOpen) {
+        OkAccountDialog(
+            sessionActive = okAuth.sessionActive,
+            onSignIn = { okAuthViewModel.openWebLogin(startProxyOnSuccess = false) },
+            onSignOut = { okAuthViewModel.clearSession() },
+            onDismiss = okAuthViewModel::dismissAccountSheet
+        )
+    }
+
+    if (okAuth.webViewOpen) {
+        OkAuthWebViewDialog(
+            saveError = okAuth.saveError,
+            onCookiesCaptured = { cookies, ua -> okAuthViewModel.submitSession(cookies, ua) },
+            onDismiss = okAuthViewModel::dismissWebLogin
+        )
+    }
 
     if (vkAuth.sheetOpen) {
         VkAccountSheet(
@@ -250,6 +273,7 @@ private fun AppNavHost(
     settingsViewModel: SettingsViewModel,
     proxyViewModel: ProxyViewModel,
     vkAuthViewModel: VkAuthViewModel,
+    okAuthViewModel: OkAuthViewModel,
     serverViewModel: ServerViewModel,
     serverConfigViewModel: ServerConfigViewModel
 ) {
@@ -288,7 +312,7 @@ private fun AppNavHost(
         predictivePopEnterTransition = { popEnter(reducedMotion) },
         predictivePopExitTransition = { popExit(reducedMotion) }
     ) {
-        homeGraph(navController, settingsViewModel, serverConfigViewModel, proxyViewModel, vkAuthViewModel)
+        homeGraph(navController, settingsViewModel, serverConfigViewModel, proxyViewModel, vkAuthViewModel, okAuthViewModel)
         logsGraph(proxyViewModel)
         shareGraph(navController)
         addGraph(navController, serverConfigViewModel)
@@ -298,6 +322,7 @@ private fun AppNavHost(
             serverConfigViewModel,
             proxyViewModel,
             vkAuthViewModel,
+            okAuthViewModel,
             serverViewModel
         )
     }

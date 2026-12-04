@@ -21,6 +21,7 @@ import com.freeturn.app.domain.share.ShareRepository
 import com.freeturn.app.domain.ssh.SshRepository
 import com.freeturn.app.viewmodel.share.ImportViewModel
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
+import com.freeturn.app.viewmodel.proxy.OkAuthViewModel
 import com.freeturn.app.viewmodel.proxy.VkAuthViewModel
 import com.freeturn.app.viewmodel.server.ServerSetupViewModel
 import com.freeturn.app.viewmodel.server.ServerViewModel
@@ -67,6 +68,7 @@ val appModule = module {
             (net?.openConnection(url) ?: url.openConnection()) as java.net.HttpURLConnection
         }
     }
+    viewModelOf(::OkAuthViewModel)
     viewModelOf(::ServerViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::ServerConfigViewModel)

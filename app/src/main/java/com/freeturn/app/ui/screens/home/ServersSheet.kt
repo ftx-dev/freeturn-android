@@ -280,10 +280,10 @@ private fun ProviderPicker(
                     fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
         ) {
             SettingsGroup {
-                // Аккаунт VK и генерация ссылки - только у VK: OK входит в звонок гостем.
+                // Генерация ссылки - только у VK; строка аккаунта показывает аккаунт выбранного сервиса.
                 val vk = origin == ProviderOrigin.VK
                 val showGenerate = vk && canGenerate
-                val rows = 2 + (if (showGenerate) 1 else 0) + (if (vk) 1 else 0)
+                val rows = 3 + (if (showGenerate) 1 else 0)
                 Surface(
                     shape = settingsItemShape(0, rows),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -318,7 +318,7 @@ private fun ProviderPicker(
                         )
                     }
                 }
-                if (vk) {
+                run {
                     Surface(
                         shape = settingsItemShape(rows - 1, rows),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -326,7 +326,7 @@ private fun ProviderPicker(
                     ) {
                         SettingsEntryRow(
                             iconRes = R.drawable.person_24px,
-                            title = stringResource(R.string.vk_account_title),
+                            title = stringResource(if (vk) R.string.vk_account_title else R.string.ok_account_title),
                             subtitle = if (vkSessionActive) {
                                 vkDisplayName.ifBlank { stringResource(R.string.vk_account_status_active) }
                             } else {

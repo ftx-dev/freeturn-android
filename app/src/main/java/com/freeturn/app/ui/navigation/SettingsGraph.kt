@@ -20,6 +20,8 @@ import com.freeturn.app.ui.screens.settings.ServersListScreen
 import com.freeturn.app.ui.screens.settings.SettingsScreen
 import com.freeturn.app.ui.screens.sshsetup.SshSetupScreen
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
+import com.freeturn.app.data.config.needsOkAccount
+import com.freeturn.app.viewmodel.proxy.OkAuthViewModel
 import com.freeturn.app.viewmodel.proxy.VkAuthViewModel
 import com.freeturn.app.viewmodel.server.ServerConfigViewModel
 import com.freeturn.app.viewmodel.server.ServerViewModel
@@ -32,16 +34,22 @@ internal fun NavGraphBuilder.settingsGraph(
     serverConfigViewModel: ServerConfigViewModel,
     proxyViewModel: ProxyViewModel,
     vkAuthViewModel: VkAuthViewModel,
+    okAuthViewModel: OkAuthViewModel,
     serverViewModel: ServerViewModel
 ) {
     navigation<SettingsGraph>(startDestination = Settings) {
         composable<Settings> {
             val vkAuth by vkAuthViewModel.state.collectAsStateWithLifecycle()
+            val okAuth by okAuthViewModel.state.collectAsStateWithLifecycle()
+            val clientConfig by serverConfigViewModel.clientConfig.collectAsStateWithLifecycle()
+            // Строка аккаунта переключается на OK, когда у активного сервера выбран OK.
+            val ok = clientConfig.needsOkAccount
             SettingsScreen(
-                vkSessionActive = vkAuth.sessionActive,
-                vkDisplayName = vkAuth.profile.displayName,
-                vkAvatarPath = vkAuth.profile.avatarPath,
-                onOpenVkAccount = vkAuthViewModel::openAccountSheet,
+                vkSessionActive = if (ok) okAuth.sessionActive else vkAuth.sessionActive,
+                vkDisplayName = if (ok) "" else vkAuth.profile.displayName,
+                vkAvatarPath = if (ok) "" else vkAuth.profile.avatarPath,
+                onOpenVkAccount = if (ok) okAuthViewModel::openAccountSheet else vkAuthViewModel::openAccountSheet,
+                okAccount = ok,
                 onOpenServers = { navController.navigate(ServersList) },
                 onOpenApp = { navController.navigate(AppSettings) },
                 onOpenAdvanced = { navController.navigate(Advanced) },

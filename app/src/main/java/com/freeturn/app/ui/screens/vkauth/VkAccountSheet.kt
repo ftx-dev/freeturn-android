@@ -485,6 +485,7 @@ fun VkAuthPromptBanner(
     expired: Boolean,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
+    okAccount: Boolean = false,
 ) {
     val context = LocalContext.current
     val extended = MaterialTheme.extendedColorScheme
@@ -516,7 +517,8 @@ fun VkAuthPromptBanner(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(
-                        if (expired) R.string.vk_banner_expired_title
+                        if (okAccount) R.string.ok_banner_missing_title
+                        else if (expired) R.string.vk_banner_expired_title
                         else R.string.vk_banner_missing_title
                     ),
                     style = MaterialTheme.typography.titleSmall,
@@ -524,7 +526,8 @@ fun VkAuthPromptBanner(
                 )
                 Text(
                     text = stringResource(
-                        if (expired) R.string.vk_banner_expired_desc
+                        if (okAccount) R.string.ok_banner_missing_desc
+                        else if (expired) R.string.vk_banner_expired_desc
                         else R.string.vk_banner_missing_desc
                     ),
                     style = MaterialTheme.typography.bodySmall,

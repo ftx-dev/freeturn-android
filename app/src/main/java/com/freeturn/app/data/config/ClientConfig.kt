@@ -32,9 +32,13 @@ fun ClientConfig.withCallLinks(origin: String, links: List<String>): ClientConfi
     else copy(callLink = cleaned.firstOrNull().orEmpty(), callLinks = cleaned)
 }
 
-/** Аккаунт VK нужен только реле VK; OK и direct обходятся без него. */
+/** Аккаунт VK нужен только реле VK. */
 val ClientConfig.needsVkAccount: Boolean
     get() = provider == Provider.RELAY && providerOrigin == ProviderOrigin.VK
+
+/** Аккаунт OK нужен реле OK: без входа OK не пускает в звонок по ссылке. */
+val ClientConfig.needsOkAccount: Boolean
+    get() = provider == Provider.RELAY && providerOrigin == ProviderOrigin.OK
 
 /**
  * Что уходит в ядро.

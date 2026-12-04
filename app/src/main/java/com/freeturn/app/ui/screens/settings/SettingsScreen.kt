@@ -50,6 +50,7 @@ fun SettingsScreen(
     vkDisplayName: String,
     vkAvatarPath: String = "",
     onOpenVkAccount: () -> Unit,
+    okAccount: Boolean = false,
     onOpenServers: () -> Unit,
     onOpenApp: () -> Unit,
     onOpenAdvanced: () -> Unit,
@@ -87,7 +88,7 @@ fun SettingsScreen(
                 SettingsCard {
                     SettingsEntryRow(
                         iconRes = R.drawable.person_24px,
-                        title = stringResource(R.string.vk_account_title),
+                        title = stringResource(if (okAccount) R.string.ok_account_title else R.string.vk_account_title),
                         subtitle = if (vkSessionActive) {
                             vkDisplayName.ifBlank { stringResource(R.string.vk_account_status_active) }
                         } else {

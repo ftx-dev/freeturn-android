@@ -674,4 +674,13 @@
     <string name="provider_origin_ok">OK (ok.ru)</string>
     <string name="provider_origin_ok_hint">Guest sign-in, no account needed</string>
     <string name="import_call_link_unsupported">The call link must point to vk.ru or ok.ru</string>
+    <string name="ok_account_title">OK account</string>
+    <string name="ok_account_relogin">Sign in again</string>
+    <string name="ok_account_sign_out">Sign out</string>
+    <string name="ok_banner_missing_title">Sign in to OK</string>
+    <string name="ok_banner_missing_desc">OK lets you join a call only after signing in</string>
+    <string name="ok_auth_title">OK sign-in</string>
+    <string name="ok_auth_done">Done</string>
+    <string name="ok_auth_hint">Sign in to your OK account. The session stays on this device and is needed to connect through OK calls.</string>
+    <string name="ok_auth_save_error">Could not save the OK session. Sign in and tap Done.</string>
 </resources>

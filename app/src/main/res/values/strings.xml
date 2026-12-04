@@ -706,4 +706,13 @@
     <string name="provider_origin_ok">OK (ok.ru)</string>
     <string name="provider_origin_ok_hint">Гостевой вход, аккаунт не нужен</string>
     <string name="import_call_link_unsupported">Ссылка на звонок должна вести на vk.ru или ok.ru</string>
+    <string name="ok_account_title">Аккаунт OK</string>
+    <string name="ok_account_relogin">Войти заново</string>
+    <string name="ok_account_sign_out">Выйти</string>
+    <string name="ok_banner_missing_title">Войдите в аккаунт OK</string>
+    <string name="ok_banner_missing_desc">OK пускает в звонок только после входа в аккаунт</string>
+    <string name="ok_auth_title">Вход в OK</string>
+    <string name="ok_auth_done">Готово</string>
+    <string name="ok_auth_hint">Войдите в аккаунт OK. Сессия сохранится на устройстве и нужна для подключения через звонки OK.</string>
+    <string name="ok_auth_save_error">Не удалось сохранить сессию OK. Войдите и нажмите «Готово».</string>
 </resources>

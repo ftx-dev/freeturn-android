@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freeturn.app.data.config.Provider
 import com.freeturn.app.data.config.SplitTunnelMode
 import com.freeturn.app.data.config.savedCallLinks
+import com.freeturn.app.data.config.needsOkAccount
 import com.freeturn.app.data.config.needsVkAccount
 import com.freeturn.app.domain.proxy.ProxyPhase
 import com.freeturn.app.ui.components.SettingsContentMaxWidth
@@ -54,6 +55,7 @@ import com.freeturn.app.ui.screens.vkauth.VkAuthPromptBanner
 import com.freeturn.app.ui.theme.LocalReducedMotion
 import com.freeturn.app.ui.util.HapticUtil
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
+import com.freeturn.app.viewmodel.proxy.OkAuthViewModel
 import com.freeturn.app.viewmodel.proxy.VkAuthViewModel
 import com.freeturn.app.viewmodel.server.ServerConfigViewModel
 import com.freeturn.app.viewmodel.settings.SettingsViewModel
@@ -67,16 +69,19 @@ fun HomeScreen(
     serverConfigViewModel: ServerConfigViewModel,
     proxyViewModel: ProxyViewModel,
     vkAuthViewModel: VkAuthViewModel,
+    okAuthViewModel: OkAuthViewModel,
     onOpenServerSettings: (String) -> Unit,
     onAddServer: () -> Unit
 ) {
     val context = LocalContext.current
     val status by proxyViewModel.status.collectAsStateWithLifecycle()
     val vkAuth by vkAuthViewModel.state.collectAsStateWithLifecycle()
+    val okAuth by okAuthViewModel.state.collectAsStateWithLifecycle()
     val traffic by proxyViewModel.traffic.collectAsStateWithLifecycle()
     val ping by proxyViewModel.ping.collectAsStateWithLifecycle()
     val uptimeText = rememberProxyUptime(status.connectedSince)
     val clientConfig by serverConfigViewModel.clientConfig.collectAsStateWithLifecycle()
+    val okSelected = clientConfig.needsOkAccount
     val updateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
     val suppressUpdatePrompt by settingsViewModel.suppressUpdatePrompt.collectAsStateWithLifecycle()
     val privacyMode by settingsViewModel.privacyMode.collectAsStateWithLifecycle()
@@ -121,6 +126,11 @@ fun HomeScreen(
             startProxyWithTunnel()
         }
     }
+    LaunchedEffect(Unit) {
+        okAuthViewModel.startAfterAuth.collect {
+            startProxyWithTunnel()
+        }
+    }
 
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
 
@@ -157,9 +167,10 @@ fun HomeScreen(
                     linkMode = clientConfig.linkMode,
                     parallelLinkLimit = clientConfig.parallelLinkLimit,
                     providerLocked = status.busy,
-                    vkSessionActive = vkAuth.sessionActive,
-                    vkDisplayName = vkAuth.profile.displayName,
-                    vkAvatarPath = vkAuth.profile.avatarPath,
+                    // Строка аккаунта показывает аккаунт сервиса выбранного провайдера.
+                    vkSessionActive = if (okSelected) okAuth.sessionActive else vkAuth.sessionActive,
+                    vkDisplayName = if (okSelected) "" else vkAuth.profile.displayName,
+                    vkAvatarPath = if (okSelected) "" else vkAuth.profile.avatarPath,
                     providerOrigin = clientConfig.providerOrigin,
                     onApplyServer = { id ->
                         serverConfigViewModel.applyServer(id)
@@ -181,7 +192,7 @@ fun HomeScreen(
                     onSetProviderOrigin = { serverConfigViewModel.setActiveProviderOrigin(it) },
                     onOpenVkAccount = {
                         scope.launch { sheetScaffoldState.bottomSheetState.partialExpand() }
-                        vkAuthViewModel.openAccountSheet()
+                        if (okSelected) okAuthViewModel.openAccountSheet() else vkAuthViewModel.openAccountSheet()
                     }
                 )
             },
@@ -212,6 +223,9 @@ fun HomeScreen(
                             } else if (clientConfig.needsVkAccount && !vkAuth.sessionActive) {
                                 HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                                 vkAuthViewModel.openWebLogin(startProxyOnSuccess = true)
+                            } else if (clientConfig.needsOkAccount && !okAuth.sessionActive) {
+                                HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                                okAuthViewModel.openWebLogin(startProxyOnSuccess = true)
                             } else {
                                 HapticUtil.perform(context, HapticUtil.Pattern.TOGGLE_ON)
                                 startProxyWithTunnel()
@@ -220,9 +234,10 @@ fun HomeScreen(
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val reducedMotion = LocalReducedMotion.current
-                        // Аккаунт VK нужен только реле VK: у OK и direct баннера нет.
-                        val showVkBanner = clientConfig.needsVkAccount &&
-                            (!vkAuth.sessionActive || status.phase == ProxyPhase.AuthRequired)
+                        // Аккаунт нужен реле VK и OK: баннер входа в аккаунт выбранного сервиса.
+                        val showVkBanner = (clientConfig.needsVkAccount &&
+                            (!vkAuth.sessionActive || status.phase == ProxyPhase.AuthRequired)) ||
+                            (okSelected && !okAuth.sessionActive)
                         AnimatedVisibility(
                             visible = showVkBanner,
                             enter = if (reducedMotion) androidx.compose.animation.EnterTransition.None
@@ -234,8 +249,10 @@ fun HomeScreen(
                         ) {
                             VkAuthPromptBanner(
                                 expired = status.phase == ProxyPhase.AuthRequired,
+                                okAccount = okSelected,
                                 onSignIn = {
-                                    vkAuthViewModel.openWebLogin(startProxyOnSuccess = !status.busy)
+                                    if (okSelected) okAuthViewModel.openWebLogin(startProxyOnSuccess = !status.busy)
+                                    else vkAuthViewModel.openWebLogin(startProxyOnSuccess = !status.busy)
                                 },
                                 modifier = Modifier.padding(top = Spacing.md)
                             )
