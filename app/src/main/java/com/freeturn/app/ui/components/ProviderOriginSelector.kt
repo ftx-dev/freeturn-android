@@ -22,13 +22,14 @@ fun providerOriginLabel(origin: String): String = stringResource(
     when (origin) {
         ProviderOrigin.OK -> R.string.provider_origin_ok
         ProviderOrigin.TELEMOST -> R.string.provider_origin_telemost
+        ProviderOrigin.WORKSPACE -> R.string.provider_origin_workspace
         else -> R.string.provider_origin_vk
     }
 )
 
 /**
  * Выбор сервиса звонков для реле: строка с названием текущего провайдера и
- * треугольником выпадающего списка; тап по строке открывает список VK / OK.
+ * треугольником выпадающего списка; тап по строке открывает список сервисов.
  * Обёртку (Surface/карточку) задаёт вызывающий экран.
  */
 @Composable

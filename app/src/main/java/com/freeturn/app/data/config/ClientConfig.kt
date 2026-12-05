@@ -21,6 +21,7 @@ fun ClientConfig.vkCallLinks(): List<String> {
 fun ClientConfig.callLinksFor(origin: String): List<String> = when (origin) {
     ProviderOrigin.OK -> okCallLinks.map { it.trim() }.filter { it.isNotEmpty() }
     ProviderOrigin.TELEMOST -> telemostCallLinks.map { it.trim() }.filter { it.isNotEmpty() }
+    ProviderOrigin.WORKSPACE -> workspaceCallLinks.map { it.trim() }.filter { it.isNotEmpty() }
     else -> vkCallLinks()
 }
 
@@ -34,6 +35,7 @@ fun ClientConfig.withCallLinks(origin: String, links: List<String>): ClientConfi
         ProviderOrigin.OK -> copy(okCallLinks = cleaned)
         // Телемост - ровно одна ссылка, её источник - сервер.
         ProviderOrigin.TELEMOST -> copy(telemostCallLinks = cleaned.take(1))
+        ProviderOrigin.WORKSPACE -> copy(workspaceCallLinks = cleaned)
         else -> copy(callLink = cleaned.firstOrNull().orEmpty(), callLinks = cleaned)
     }
 }
@@ -81,6 +83,8 @@ data class ClientConfig(
     val okCallLinks: List<String> = emptyList(),
     /** Ссылки Яндекс Телемоста (анонимный вход). */
     val telemostCallLinks: List<String> = emptyList(),
+    /** Гостевые ссылки VK WorkSpace (https://calls.myteam.mail.ru/join/...). */
+    val workspaceCallLinks: List<String> = emptyList(),
     val threads: Int = DEFAULT_THREADS,
     val streamsPerCred: Int = DEFAULT_STREAMS_PER_CRED,
     /** Режим потока встречи Телемоста, [TelemostPerf]. */

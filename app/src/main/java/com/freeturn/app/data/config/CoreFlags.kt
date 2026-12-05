@@ -38,7 +38,9 @@ object ProviderOrigin {
     const val VK = "vk.ru"
     const val OK = "ok.ru"
     const val TELEMOST = "telemost.yandex.ru"
-    val VALUES = listOf(VK, OK, TELEMOST)
+    /** VK WorkSpace: гостевой вход по приглашению, аккаунт не нужен (ядро: provider workspace). */
+    const val WORKSPACE = "calls.myteam.mail.ru"
+    val VALUES = listOf(VK, OK, TELEMOST, WORKSPACE)
 
     /**
      * Новая установка - OK (гостевой вход, самый простой). Телемост рабочий (транспорт
@@ -52,6 +54,7 @@ object ProviderOrigin {
     private val VK_HOSTS = listOf("vk.ru", "vk.com")
     private val OK_HOSTS = listOf("ok.ru", "odnoklassniki.ru")
     private val TELEMOST_HOSTS = listOf("telemost.yandex.ru", "telemost.yandex.com")
+    private val WORKSPACE_HOSTS = listOf(WORKSPACE)
 
     /**
      * Хост ссылки на звонок: разбор URI, а не поиск подстроки. Ссылка без схемы
@@ -76,6 +79,7 @@ object ProviderOrigin {
             matches(VK_HOSTS) -> VK
             matches(OK_HOSTS) -> OK
             matches(TELEMOST_HOSTS) -> TELEMOST
+            matches(WORKSPACE_HOSTS) -> WORKSPACE
             else -> null
         }
     }

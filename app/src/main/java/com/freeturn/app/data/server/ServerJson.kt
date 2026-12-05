@@ -67,6 +67,7 @@ internal object ServerJson {
             put("providerOrigin", p.client.providerOrigin)
             put("okCallLinks", JSONArray(p.client.okCallLinks))
             put("telemostCallLinks", JSONArray(p.client.telemostCallLinks))
+            put("workspaceCallLinks", JSONArray(p.client.workspaceCallLinks))
             put("threads", p.client.threads)
             put("streamsPerCred", p.client.streamsPerCred)
             put("telemostPerf", p.client.telemostPerf)
@@ -140,6 +141,9 @@ internal object ServerJson {
                 } ?: emptyList(),
                 okCallLinks = cliO.optJSONArray("okCallLinks")?.let { arr ->
                     (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+                }.orEmpty(),
+                workspaceCallLinks = cliO.optJSONArray("workspaceCallLinks")?.let { arr ->
+                    (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
                 }.orEmpty(),
                 threads = cliO.optInt("threads", ClientConfig.DEFAULT_THREADS),
                 streamsPerCred = cliO.optInt("streamsPerCred", ClientConfig.DEFAULT_STREAMS_PER_CRED),

@@ -50,4 +50,15 @@ class CallLinkSplitTest {
         val foreign = many.copy(callLinks = listOf(vk, "https://example.com/c")).encode()
         assertTrue(FreeturnLink.parse(foreign).isFailure)
     }
+
+    @Test
+    fun `workspace links are their own service without account`() {
+        val ws = "https://calls.myteam.mail.ru/join/Abc_1"
+        assertEquals(ProviderOrigin.WORKSPACE, ProviderOrigin.fromLink(ws))
+        val cfg = ClientConfig(providerOrigin = ProviderOrigin.VK).withCallLinksByDomain(listOf(vk, ws), ProviderOrigin.VK)
+        assertEquals(listOf(ws), cfg.callLinksFor(ProviderOrigin.WORKSPACE))
+        assertEquals(listOf(vk), cfg.callLinksFor(ProviderOrigin.VK))
+        val active = cfg.copy(provider = Provider.RELAY, providerOrigin = ProviderOrigin.WORKSPACE)
+        assertTrue(!active.needsVkAccount && !active.needsOkAccount)
+    }
 }

@@ -162,6 +162,10 @@ class ProxyViewModel(
 
     /** false - отправлять нечего. */
     suspend fun exportLogs(target: File): Boolean = log.export(target)
+
+    fun submitCaptcha(token: String) = engine.submitCaptcha(token)
+
+    fun cancelCaptcha() = engine.cancelCaptcha()
 }
 
 private const val PING_OK_MS = 10_000L

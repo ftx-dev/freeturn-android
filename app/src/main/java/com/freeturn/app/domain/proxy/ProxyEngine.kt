@@ -176,6 +176,18 @@ class ProxyEngine(
 
     suspend fun okViaVk(): Boolean = withContext(Dispatchers.IO) { okViaVkMark.exists() }
 
+    /** Капча VK решена человеком: токен уходит в ядро, окно закрывается. */
+    fun submitCaptcha(token: String) {
+        store.setCaptcha("")
+        runCatching { Mobile.submitCaptcha(token) }
+    }
+
+    /** Пользователь закрыл окно капчи: ядро получает отказ. */
+    fun cancelCaptcha() {
+        store.setCaptcha("")
+        runCatching { Mobile.cancelCaptcha() }
+    }
+
     /** Удаляет сохранённую веб-сессию OK. */
     suspend fun clearOkSession(): Result<Unit> =
         withContext(Dispatchers.IO + NonCancellable) {
@@ -350,6 +362,11 @@ class ProxyEngine(
      * а его хвост не должен оживлять выключённый UI.
      */
     private inner class CoreEventSink : EventSink {
+        override fun onCaptcha(url: String, manual: Boolean) {
+            if (running == 0L) return
+            store.setCaptcha(url)
+        }
+
 
         override fun onState(state: String, streams: Long, total: Long, errMsg: String) {
             val session = running

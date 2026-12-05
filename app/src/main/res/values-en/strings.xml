@@ -66,7 +66,7 @@
     <string name="import_default_name">Imported server</string>
     <string name="import_call_link_label">Call link</string>
     <string name="import_call_link_helper">Enter a call link; several links of different services are fine, one per line</string>
-    <string name="call_link_multi_hint">You can paste several links at once, separated by spaces or new lines: VK, OK and Telemost links go to their services automatically.</string>
+    <string name="call_link_multi_hint">You can paste several links at once, separated by spaces or new lines: VK, OK, Telemost and VK WorkSpace links go to their services automatically.</string>
     <string name="import_call_link_from_owner">The link came with the access - you can replace it with your own</string>
     <string name="import_duplicate_address">A server with this address already exists</string>
     <string name="import_duplicate_conf">This configuration is already imported</string>
@@ -675,12 +675,13 @@
     <string name="v5_setup_notice_message">Version 5 is not compatible with your previous setup: the servers and connection profiles you added will not work and have to be set up from scratch.\n\nAdd your server again or import a new connection link in the Connection (+) tab, then review your VPN and split tunneling settings.\n\nThis message is shown once.</string>
     <string name="v5_setup_notice_confirm">Got it</string>
     <string name="provider_origin_title">Call provider</string>
-    <string name="provider_origin_vk">VK (TURN)</string>
-    <string name="provider_origin_ok">OK (TURN)</string>
+    <string name="provider_origin_vk">VK (CRED TURN)</string>
+    <string name="provider_origin_ok">OK (CRED TURN)</string>
     <string name="provider_origin_telemost">Telemost (VP8)</string>
+    <string name="provider_origin_workspace">VK WorkSpace (ANON TURN)</string>
     <string name="provider_origin_telemost_hint">Guest sign-in, no account needed</string>
     <string name="provider_origin_ok_hint">Needs an OK account</string>
-    <string name="import_call_link_unsupported">The call link must point to vk.ru, ok.ru or telemost.yandex.ru</string>
+    <string name="import_call_link_unsupported">The call link must point to vk.ru, ok.ru, telemost.yandex.ru or calls.myteam.mail.ru</string>
     <string name="ok_account_title">OK account</string>
     <string name="ok_account_relogin">Sign in again</string>
     <string name="ok_account_sign_out">Sign out</string>
@@ -701,4 +702,6 @@
     <string name="telemost_perf_eco_desc">Less extra traffic through the meeting; losses recover more slowly</string>
     <string name="telemost_perf_balanced_desc">Meeting losses are recovered by on-demand retransmits</string>
     <string name="telemost_perf_fast_desc">Small packets (TCP ACKs, handshakes, DNS) are sent twice and losses are recovered more generously: snappier, slightly more traffic. Best with FreeTurn 3.10+ on the server</string>
+    <string name="captcha_title">VK check</string>
+    <string name="captcha_hint">VK asks you to confirm you are not a robot. Pass the check and the connection continues.</string>
 </resources>

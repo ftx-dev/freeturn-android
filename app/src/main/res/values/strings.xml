@@ -70,7 +70,7 @@
     <string name="import_default_name">Импортированный сервер</string>
     <string name="import_call_link_label">Ссылка на звонок</string>
     <string name="import_call_link_helper">Укажите ссылку на звонок; можно несколько разных сервисов, по одной в строке</string>
-    <string name="call_link_multi_hint">Можно вставить сразу несколько ссылок через пробел или с новой строки: ссылки VK, OK и Телемоста разойдутся по своим сервисам сами.</string>
+    <string name="call_link_multi_hint">Можно вставить сразу несколько ссылок через пробел или с новой строки: ссылки VK, OK, Телемоста и VK WorkSpace разойдутся по своим сервисам сами.</string>
     <string name="import_call_link_from_owner">Ссылка пришла вместе с доступом - можно заменить своей</string>
     <string name="import_duplicate_address">Сервер с данным адресом уже существует</string>
     <string name="import_duplicate_conf">Конфигурация уже импортирована</string>
@@ -707,12 +707,13 @@
     <string name="v5_setup_notice_message">Версия 5 несовместима с прежними настройками: добавленные серверы и профили подключения работать не будут, их придётся настроить с нуля.\n\nЗаново добавьте сервер или импортируйте новую ссылку подключения на вкладке \"Соединение\" (+), затем проверьте параметры VPN и раздельного туннелирования.\n\nЭто сообщение показывается один раз.</string>
     <string name="v5_setup_notice_confirm">Понятно</string>
     <string name="provider_origin_title">Провайдер звонков</string>
-    <string name="provider_origin_vk">VK (TURN)</string>
-    <string name="provider_origin_ok">OK (TURN)</string>
+    <string name="provider_origin_vk">VK (CRED TURN)</string>
+    <string name="provider_origin_ok">OK (CRED TURN)</string>
     <string name="provider_origin_telemost">Телемост (VP8)</string>
+    <string name="provider_origin_workspace">VK WorkSpace (ANON TURN)</string>
     <string name="provider_origin_telemost_hint">Анонимный вход, аккаунт не нужен</string>
     <string name="provider_origin_ok_hint">Нужен вход в аккаунт OK</string>
-    <string name="import_call_link_unsupported">Ссылка на звонок должна вести на vk.ru, ok.ru или telemost.yandex.ru</string>
+    <string name="import_call_link_unsupported">Ссылка на звонок должна вести на vk.ru, ok.ru, telemost.yandex.ru или calls.myteam.mail.ru</string>
     <string name="ok_account_title">Аккаунт OK</string>
     <string name="ok_account_relogin">Войти заново</string>
     <string name="ok_account_sign_out">Выйти</string>
@@ -733,4 +734,6 @@
     <string name="telemost_perf_eco_desc">Меньше лишнего трафика через встречу; потери восстанавливаются медленнее</string>
     <string name="telemost_perf_balanced_desc">Потери встречи восстанавливаются повторами по запросу</string>
     <string name="telemost_perf_fast_desc">Мелкие пакеты (подтверждения TCP, рукопожатия, DNS) уходят дважды, потери восстанавливаются щедрее: отклик быстрее, трафика чуть больше. Лучше, если на сервере FreeTurn 3.10+</string>
+    <string name="captcha_title">Проверка VK</string>
+    <string name="captcha_hint">VK просит подтвердить, что вы не робот. Пройдите проверку - подключение продолжится само.</string>
 </resources>

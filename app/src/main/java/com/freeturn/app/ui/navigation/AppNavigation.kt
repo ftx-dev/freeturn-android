@@ -55,6 +55,8 @@ import com.freeturn.app.ui.screens.vkauth.VkManualCookiesDialog
 import com.freeturn.app.ui.theme.LocalReducedMotion
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
 import com.freeturn.app.ui.screens.vkauth.AccountSheetText
+import com.freeturn.app.ui.screens.captcha.VkCaptchaDialog
+import androidx.compose.runtime.key
 import com.freeturn.app.domain.proxy.VkAccountProfile
 import com.freeturn.app.ui.screens.okauth.OkAuthWebViewDialog
 import com.freeturn.app.viewmodel.proxy.OkAuthViewModel
@@ -195,6 +197,16 @@ fun AppNavigation(
             text = AccountSheetText.OK,
             note = if (okAuth.viaVk) stringResource(R.string.ok_account_via_vk) else null
         )
+    }
+
+    if (status.busy && status.captchaUrl.isNotBlank()) {
+        key(status.captchaId) {
+            VkCaptchaDialog(
+                url = status.captchaUrl,
+                onToken = proxyViewModel::submitCaptcha,
+                onCancel = proxyViewModel::cancelCaptcha
+            )
+        }
     }
 
     if (okAuth.webViewOpen) {
