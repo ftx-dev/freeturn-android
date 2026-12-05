@@ -137,7 +137,8 @@ fun ShareConnectionTab(
                             onValueChange = onCallLinkChange,
                             label = { Text(stringResource(R.string.call_link_label)) },
                             placeholder = { Text(stringResource(R.string.call_link_placeholder)) },
-                            singleLine = true,
+                            singleLine = false,
+                            maxLines = 4,
                             enabled = !state.creating,
                             modifier = Modifier.fillMaxWidth()
                         )

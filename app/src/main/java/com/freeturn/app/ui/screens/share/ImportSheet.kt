@@ -162,7 +162,9 @@ fun ImportSheet(
                         )
                     },
                     isError = state.callLinkForeign,
-                    singleLine = true,
+                    // Можно несколько ссылок разных сервисов - по одной в строке.
+                    singleLine = false,
+                    maxLines = 4,
                     enabled = !state.saving,
                     modifier = Modifier.fillMaxWidth()
                 )

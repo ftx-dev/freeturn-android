@@ -6,7 +6,8 @@ import org.json.JSONObject
 import java.util.Base64
 
 /**
- * Share-ссылка `freeturn://base64url(JSON)`.
+ * Share-ссылка `freeturn://base64url(JSON)`; с несколькими ссылками на звонки -
+ * `freeturnx://` с тем же JSON и списком `links` (сервис каждой - по домену).
  * JSON собирается вручную для сохранения порядка ключей (как в Go json.Marshal).
  */
 data class FreeturnLink(
@@ -29,8 +30,14 @@ data class FreeturnLink(
     val name: String = "",
     /** Ссылка на звонок владельца - опционально, иначе получатель вводит свою. */
     val callLink: String = "",
-    val wgConf: String = ""
+    val wgConf: String = "",
+    /** Несколько ссылок (разных сервисов); пустой - только [callLink]. */
+    val callLinks: List<String> = emptyList()
 ) {
+    /** Все ссылки на звонки из ссылки. */
+    val allCallLinks: List<String>
+        get() = callLinks.ifEmpty { listOf(callLink) }.map { it.trim() }.filter { it.isNotEmpty() }
+
     /**
      * Сервис звонка по домену вложенной ссылки (vk.ru/vk.com -> VK, ok.ru -> OK).
      * Формат ссылки с поддержкой OK не менялся: `provider` = "vk" значит реле, ссылка
@@ -60,24 +67,30 @@ data class FreeturnLink(
         if (dnsServers.isNotEmpty()) sb.field("dnss", jsonString(dnsServers))
         if (kcp != null) sb.field("kcp", kcpJson(kcp))
         if (name.isNotEmpty()) sb.field("name", jsonString(name))
-        if (callLink.isNotEmpty()) sb.field("vk", jsonString(callLink))
+        val links = allCallLinks
+        links.firstOrNull()?.let { sb.field("vk", jsonString(it)) }
         if (wgConf.isNotEmpty()) sb.field("wg", jsonString(wgConf))
+        if (links.size > 1) sb.field("links", links.joinToString(",", "[", "]") { jsonString(it) })
         sb.append('}')
-        return SCHEME + Base64.getUrlEncoder().withoutPadding()
+        return (if (links.size > 1) SCHEME_MULTI else SCHEME) + Base64.getUrlEncoder().withoutPadding()
             .encodeToString(sb.toString().toByteArray(Charsets.UTF_8))
     }
 
     companion object {
         const val SCHEME = "freeturn://"
+        /** Ссылка с несколькими ссылками на звонки. */
+        const val SCHEME_MULTI = "freeturnx://"
         const val VERSION = 1
 
-        fun looksLikeLink(raw: String): Boolean =
-            raw.trim().startsWith(SCHEME, ignoreCase = true)
+        fun looksLikeLink(raw: String): Boolean = schemeOf(raw.trim()) != null
+
+        private fun schemeOf(s: String): String? =
+            listOf(SCHEME_MULTI, SCHEME).firstOrNull { s.startsWith(it, ignoreCase = true) }
 
         fun parse(raw: String): Result<FreeturnLink> = runCatching {
             val trimmed = raw.trim()
-            require(trimmed.startsWith(SCHEME, ignoreCase = true)) { "invalid scheme" }
-            val payload = trimmed.substring(SCHEME.length)
+            val scheme = requireNotNull(schemeOf(trimmed)) { "invalid scheme" }
+            val payload = trimmed.substring(scheme.length)
             require(payload.isNotEmpty()) { "empty payload" }
             val json = String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)
             val o = JSONObject(json)
@@ -87,8 +100,10 @@ data class FreeturnLink(
             val peer = o.optString("peer")
             require(peer.isNotEmpty()) { "missing peer" }
             val callLink = o.optString("vk")
+            val links = o.optJSONArray("links")?.let { a -> List(a.length()) { a.optString(it) } }
+                ?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             // Чужой домен ядро не обслужит: такую ссылку не импортируем.
-            require(!ProviderOrigin.isForeignLink(callLink)) { "unsupported call link domain" }
+            require((links + callLink).none(ProviderOrigin::isForeignLink)) { "unsupported call link domain" }
             FreeturnLink(
                 provider = provider,
                 peer = peer,
@@ -106,8 +121,9 @@ data class FreeturnLink(
                 dnsServers = o.optString("dnss"),
                 kcp = o.optJSONObject("kcp")?.let(::parseKcp),
                 name = o.optString("name"),
-                callLink = callLink,
-                wgConf = o.optString("wg")
+                callLink = callLink.ifEmpty { links.firstOrNull().orEmpty() },
+                wgConf = o.optString("wg"),
+                callLinks = links
             )
         }
 

@@ -1,5 +1,6 @@
 package com.freeturn.app.data.share
 
+import com.freeturn.app.data.config.CallLinkSplit
 import com.freeturn.app.data.config.KcpProfile
 import com.freeturn.app.data.config.ObfProfile
 import com.freeturn.app.data.config.ProxyMode
@@ -20,6 +21,7 @@ object ShareLinkBuilder {
         clientId: String = "",
         callLink: String = ""
     ): String {
+        val links = CallLinkSplit.split(callLink)
         val obfProfile = if (info.hasRunArgs) info.obfProfile else server.opts.obfProfile
         val obfKey = if (info.hasRunArgs) info.obfKey else server.opts.obfKey
         val tcpMode = if (info.hasRunArgs) info.mode == ProxyMode.TCP else server.opts.tcpMode
@@ -38,7 +40,9 @@ object ShareLinkBuilder {
             streamsPerCred = server.client.streamsPerCred,
             clientId = clientId.trim(),
             name = userName.trim(),
-            callLink = callLink.trim(),
+            callLink = links.firstOrNull().orEmpty(),
+            // Несколько ссылок (разных сервисов) - уйдут ссылкой freeturnx://.
+            callLinks = links,
             wgConf = wgConf?.let(::normalizeConf).orEmpty()
         ).encode()
     }

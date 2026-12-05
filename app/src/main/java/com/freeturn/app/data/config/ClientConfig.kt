@@ -83,6 +83,8 @@ data class ClientConfig(
     val telemostCallLinks: List<String> = emptyList(),
     val threads: Int = DEFAULT_THREADS,
     val streamsPerCred: Int = DEFAULT_STREAMS_PER_CRED,
+    /** Режим потока встречи Телемоста, [TelemostPerf]. */
+    val telemostPerf: String = TelemostPerf.BALANCED,
     val useUdp: Boolean = false,
     val bond: Boolean = false,
     val localPort: String = DEFAULT_LOCAL_PORT,

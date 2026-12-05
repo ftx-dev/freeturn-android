@@ -249,8 +249,17 @@ fun ClientSetupScreen(
                     }
                 }
 
-                // В direct поток всегда один (toCoreJson) - настраивать нечего.
-                if (saved.provider == Provider.RELAY) {
+                // В direct поток всегда один (toCoreJson) - настраивать нечего. У Телемоста
+                // потоков нет (одна встреча) - вместо них режим скорости потока.
+                if (saved.provider == Provider.RELAY && linksOrigin == ProviderOrigin.TELEMOST) {
+                    TelemostPerformanceCard(
+                        mode = saved.telemostPerf,
+                        onMode = { mode ->
+                            if (mode != saved.telemostPerf) clientEdit { it.copy(telemostPerf = mode) }
+                        },
+                        onTick = { HapticUtil.perform(context, HapticUtil.Pattern.SELECTION) }
+                    )
+                } else if (saved.provider == Provider.RELAY) {
                     PerformanceCard(
                         threads = threads,
                         // потоки-на-аккаунт не могут превышать общее число потоков

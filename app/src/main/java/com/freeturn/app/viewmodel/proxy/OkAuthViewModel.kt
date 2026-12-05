@@ -17,6 +17,8 @@ data class OkAuthUiState(
     val sheetOpen: Boolean = false,
     val startProxyOnSuccess: Boolean = false,
     val saveError: Boolean = false,
+    /** Вход в OK выполнен через аккаунт VK. */
+    val viaVk: Boolean = false,
 )
 
 /** Вход в аккаунт OK: веб-сессия из WebView уходит в ядро (`ok_session.json`). */
@@ -35,7 +37,8 @@ class OkAuthViewModel(private val engine: ProxyEngine) : ViewModel() {
 
     fun refresh() = viewModelScope.launch {
         val active = engine.hasOkSession()
-        _state.update { it.copy(sessionActive = active) }
+        val viaVk = active && engine.okViaVk()
+        _state.update { it.copy(sessionActive = active, viaVk = viaVk) }
     }
 
     fun openWebLogin(startProxyOnSuccess: Boolean = false) = _state.update {
@@ -44,11 +47,13 @@ class OkAuthViewModel(private val engine: ProxyEngine) : ViewModel() {
 
     fun dismissWebLogin() = _state.update { it.copy(webViewOpen = false, startProxyOnSuccess = false) }
 
-    fun submitSession(cookies: String, userAgent: String) = viewModelScope.launch {
+    fun submitSession(cookies: String, userAgent: String, viaVk: Boolean = false) = viewModelScope.launch {
         val start = _state.value.startProxyOnSuccess
-        engine.setOkSession(cookies, userAgent).fold(
+        engine.setOkSession(cookies, userAgent, viaVk).fold(
             onSuccess = {
-                _state.update { it.copy(sessionActive = true, webViewOpen = false, startProxyOnSuccess = false) }
+                _state.update {
+                    it.copy(sessionActive = true, viaVk = viaVk, webViewOpen = false, startProxyOnSuccess = false)
+                }
                 if (start) _startAfterAuth.trySend(Unit)
             },
             onFailure = { _state.update { it.copy(saveError = true) } },
@@ -61,6 +66,6 @@ class OkAuthViewModel(private val engine: ProxyEngine) : ViewModel() {
 
     fun clearSession() = viewModelScope.launch {
         engine.clearOkSession()
-        _state.update { it.copy(sessionActive = false, sheetOpen = false) }
+        _state.update { it.copy(sessionActive = false, viaVk = false, sheetOpen = false) }
     }
 }

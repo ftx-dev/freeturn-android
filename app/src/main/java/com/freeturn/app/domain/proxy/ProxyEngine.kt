@@ -161,13 +161,20 @@ class ProxyEngine(
     }
 
     /** Сохраняет веб-сессию OK; ядро возьмёт её при следующем подключении. */
-    suspend fun setOkSession(cookies: String, userAgent: String): Result<Unit> =
+    suspend fun setOkSession(cookies: String, userAgent: String, viaVk: Boolean = false): Result<Unit> =
         withContext(Dispatchers.IO + NonCancellable) {
             runCatching {
                 ensureStateDir()
                 Mobile.setOKSession(cookies, userAgent)
+                okViaVkMark.run { if (viaVk) writeText("1") else delete() }
+                Unit
             }.onSuccess { log.add("Сессия аккаунта OK сохранена") }
         }
+
+    // Отметка «вход в OK через аккаунт VK» - только для подписи в листе аккаунта.
+    private val okViaVkMark get() = java.io.File(stateDir, "ok_via_vk")
+
+    suspend fun okViaVk(): Boolean = withContext(Dispatchers.IO) { okViaVkMark.exists() }
 
     /** Удаляет сохранённую веб-сессию OK. */
     suspend fun clearOkSession(): Result<Unit> =
@@ -175,6 +182,8 @@ class ProxyEngine(
             runCatching {
                 ensureStateDir()
                 Mobile.clearOKSession()
+                okViaVkMark.delete()
+                Unit
             }.onSuccess { log.add("Сессия аккаунта OK очищена") }
         }
 

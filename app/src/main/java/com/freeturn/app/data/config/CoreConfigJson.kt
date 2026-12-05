@@ -56,6 +56,8 @@ data class CoreConfigJson(
         val links: List<String>,
         val streamsPerCred: Int,
         val platform: String,
+        // Только для Телемоста и не по умолчанию: старые AAR отвергают незнакомые поля.
+        val telemostPerf: String? = null,
     )
 
     @Serializable
@@ -153,6 +155,9 @@ fun ClientConfig.toCoreJson(
                 streamsPerCred = streamsPerCred.takeIf { it > 0 }
                     ?: ClientConfig.DEFAULT_STREAMS_PER_CRED,
                 platform = CoreConfigJson.PLATFORM_MOBILE,
+                telemostPerf = telemostPerf.takeIf {
+                    providerOrigin == ProviderOrigin.TELEMOST && it in TelemostPerf.VALUES && it != TelemostPerf.BALANCED
+                },
             ),
             obf = CoreConfigJson.Obf(
                 profile = if (obfOn) srv.obfProfile else ObfProfile.NONE,

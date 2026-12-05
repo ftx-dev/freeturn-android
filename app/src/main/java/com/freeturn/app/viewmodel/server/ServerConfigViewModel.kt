@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.freeturn.app.data.AppPreferences
 import com.freeturn.app.data.config.ClientConfig
 import com.freeturn.app.data.config.withCallLinks
+import com.freeturn.app.data.config.withCallLinksByDomain
+import com.freeturn.app.data.config.CallLinkSplit
 import com.freeturn.app.data.config.vkCallLinks
 import com.freeturn.app.data.config.ProviderOrigin
 import com.freeturn.app.data.config.VkLinkMode
@@ -135,9 +137,13 @@ class ServerConfigViewModel(
     }
 
     /** Ссылки уходят в набор выбранного сервиса; набор другого сервиса не трогаем. */
+    /**
+     * Ссылки из окна выбранного сервиса. В поле можно вставить несколько ссылок сразу:
+     * ссылки других сервисов (по домену) уходят в их наборы.
+     */
     fun setActiveCallLinks(links: List<String>, mode: String, parallelLimit: Int) {
         updateActiveClient {
-            it.withCallLinks(it.providerOrigin, links).copy(
+            it.withCallLinksByDomain(links.flatMap(CallLinkSplit::split), it.providerOrigin).copy(
                 linkMode = VkLinkMode.normalize(mode),
                 parallelLinkLimit = parallelLimit.coerceAtLeast(1),
             )

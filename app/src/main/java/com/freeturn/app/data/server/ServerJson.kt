@@ -1,6 +1,7 @@
 package com.freeturn.app.data.server
 
 import com.freeturn.app.data.config.ClientConfig
+import com.freeturn.app.data.config.TelemostPerf
 import com.freeturn.app.data.config.DnsMode
 import com.freeturn.app.data.config.KcpProfile
 import com.freeturn.app.data.config.ObfProfile
@@ -68,6 +69,7 @@ internal object ServerJson {
             put("telemostCallLinks", JSONArray(p.client.telemostCallLinks))
             put("threads", p.client.threads)
             put("streamsPerCred", p.client.streamsPerCred)
+            put("telemostPerf", p.client.telemostPerf)
             put("useUdp", p.client.useUdp)
             put("bond", p.client.bond)
             put("localPort", p.client.localPort)
@@ -141,6 +143,8 @@ internal object ServerJson {
                 }.orEmpty(),
                 threads = cliO.optInt("threads", ClientConfig.DEFAULT_THREADS),
                 streamsPerCred = cliO.optInt("streamsPerCred", ClientConfig.DEFAULT_STREAMS_PER_CRED),
+                telemostPerf = cliO.optString("telemostPerf", TelemostPerf.BALANCED)
+                    .takeIf { it in TelemostPerf.VALUES } ?: TelemostPerf.BALANCED,
                 useUdp = cliO.optBoolean("useUdp", false),
                 bond = cliO.optBoolean("bond", false),
                 localPort = cliO.optString("localPort", ClientConfig.DEFAULT_LOCAL_PORT),

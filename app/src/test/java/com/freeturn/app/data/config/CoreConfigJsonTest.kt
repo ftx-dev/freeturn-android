@@ -249,4 +249,15 @@ class CoreConfigJsonTest {
             o["vk"]!!.jsonObject["streamsPerCred"]!!.jsonPrimitive.content.toInt()
         )
     }
+
+    @Test
+    fun `telemost perf goes to core only for telemost and non-default`() {
+        fun perf(cfg: ClientConfig) = Json.parseToJsonElement(cfg.toCoreJson(ServerOpts())).jsonObject["vk"]!!
+            .jsonObject["telemostPerf"]?.jsonPrimitive?.content
+        val tm = ClientConfig(serverAddress = "1.2.3.4:56000", providerOrigin = ProviderOrigin.TELEMOST,
+            telemostCallLinks = listOf("https://telemost.yandex.ru/j/1"))
+        assertEquals("fast", perf(tm.copy(telemostPerf = TelemostPerf.FAST)))
+        assertEquals(null, perf(tm))
+        assertEquals(null, perf(tm.copy(providerOrigin = ProviderOrigin.VK, telemostPerf = TelemostPerf.FAST)))
+    }
 }

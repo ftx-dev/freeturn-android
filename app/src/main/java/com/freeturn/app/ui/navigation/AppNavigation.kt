@@ -54,7 +54,8 @@ import com.freeturn.app.ui.screens.vkauth.VkAuthWebViewDialog
 import com.freeturn.app.ui.screens.vkauth.VkManualCookiesDialog
 import com.freeturn.app.ui.theme.LocalReducedMotion
 import com.freeturn.app.viewmodel.proxy.ProxyViewModel
-import com.freeturn.app.ui.screens.okauth.OkAccountDialog
+import com.freeturn.app.ui.screens.vkauth.AccountSheetText
+import com.freeturn.app.domain.proxy.VkAccountProfile
 import com.freeturn.app.ui.screens.okauth.OkAuthWebViewDialog
 import com.freeturn.app.viewmodel.proxy.OkAuthViewModel
 import com.freeturn.app.viewmodel.proxy.VkAuthViewModel
@@ -182,18 +183,24 @@ fun AppNavigation(
     )
 
     if (okAuth.sheetOpen) {
-        OkAccountDialog(
+        VkAccountSheet(
             sessionActive = okAuth.sessionActive,
-            onSignIn = { okAuthViewModel.openWebLogin(startProxyOnSuccess = false) },
-            onSignOut = { okAuthViewModel.clearSession() },
-            onDismiss = okAuthViewModel::dismissAccountSheet
+            profile = VkAccountProfile(),
+            proxyBusy = status.busy,
+            onSignInWeb = { okAuthViewModel.openWebLogin(startProxyOnSuccess = false) },
+            onManualCookies = null,
+            onClearSession = { okAuthViewModel.clearSession() },
+            onGenerateLink = null,
+            onDismiss = okAuthViewModel::dismissAccountSheet,
+            text = AccountSheetText.OK,
+            note = if (okAuth.viaVk) stringResource(R.string.ok_account_via_vk) else null
         )
     }
 
     if (okAuth.webViewOpen) {
         OkAuthWebViewDialog(
             saveError = okAuth.saveError,
-            onCookiesCaptured = { cookies, ua -> okAuthViewModel.submitSession(cookies, ua) },
+            onCookiesCaptured = { cookies, ua, viaVk -> okAuthViewModel.submitSession(cookies, ua, viaVk) },
             onDismiss = okAuthViewModel::dismissWebLogin
         )
     }

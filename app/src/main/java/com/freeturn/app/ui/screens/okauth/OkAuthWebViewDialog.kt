@@ -62,11 +62,12 @@ internal fun isOkSignedIn(url: String?, cookies: String): Boolean {
 @Composable
 fun OkAuthWebViewDialog(
     saveError: Boolean,
-    onCookiesCaptured: (cookies: String, userAgent: String) -> Unit,
+    onCookiesCaptured: (cookies: String, userAgent: String, viaVk: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var lastTried by remember { mutableStateOf("") }
+    var viaVk by remember { mutableStateOf(false) }
     val onCaptured by rememberUpdatedState(onCookiesCaptured)
 
     fun capture(view: WebView, auto: Boolean) {
@@ -76,7 +77,7 @@ fun OkAuthWebViewDialog(
         if (cookies.isBlank()) return
         if (auto && (!isOkSignedIn(view.url, cookies) || cookies == lastTried)) return
         lastTried = cookies
-        onCaptured(cookies, view.settings.userAgentString.orEmpty())
+        onCaptured(cookies, view.settings.userAgentString.orEmpty(), viaVk)
     }
 
     BackHandler {
@@ -130,6 +131,10 @@ fun OkAuthWebViewDialog(
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
                                     !request.url.scheme.equals("https", ignoreCase = true)
 
+                                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                    if (isVkHost(url)) viaVk = true
+                                }
+
                                 override fun onPageFinished(view: WebView, url: String?) = capture(view, auto = true)
                             }
                             loadUrl(OK_LOGIN_URL)
@@ -143,29 +148,8 @@ fun OkAuthWebViewDialog(
     }
 }
 
-/** Аккаунт OK: войти (заново) или выйти. */
-@Composable
-fun OkAccountDialog(
-    sessionActive: Boolean,
-    onSignIn: () -> Unit,
-    onSignOut: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.ok_account_title)) },
-        text = {
-            Text(stringResource(if (sessionActive) R.string.vk_account_status_active else R.string.ok_banner_missing_desc))
-        },
-        confirmButton = {
-            TextButton(onClick = onSignIn) {
-                Text(stringResource(if (sessionActive) R.string.ok_account_relogin else R.string.vk_account_sign_in_short))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = if (sessionActive) onSignOut else onDismiss) {
-                Text(stringResource(if (sessionActive) R.string.ok_account_sign_out else R.string.cancel))
-            }
-        }
-    )
+/** Страница входа VK (OK пускает через аккаунт VK): такой вход отмечаем в листе аккаунта. */
+internal fun isVkHost(url: String?): Boolean {
+    val host = url?.let { runCatching { URI(it).host }.getOrNull() }?.lowercase() ?: return false
+    return listOf("vk.com", "vk.ru", "vkontakte.ru").any { host == it || host.endsWith(".$it") }
 }

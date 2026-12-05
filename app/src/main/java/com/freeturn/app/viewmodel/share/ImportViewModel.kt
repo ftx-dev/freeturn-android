@@ -10,7 +10,8 @@ import com.freeturn.app.data.config.HostPort
 import com.freeturn.app.data.config.KcpProfile
 import com.freeturn.app.data.config.ObfProfile
 import com.freeturn.app.data.config.Provider
-import com.freeturn.app.data.config.withCallLinks
+import com.freeturn.app.data.config.CallLinkSplit
+import com.freeturn.app.data.config.withCallLinksByDomain
 import com.freeturn.app.data.config.ProviderOrigin
 import com.freeturn.app.data.config.ProxyMode
 import com.freeturn.app.data.server.Server
@@ -42,16 +43,21 @@ data class ImportUiState(
     val saveError: Boolean = false,
     val saved: Boolean = false
 ) {
-    /** Введённая ссылка с доменом не VK и не OK - ядро её не обслужит. */
+    /** Введённые ссылки: можно несколько, по одной в строке или через пробел. */
+    val callLinks: List<String>
+        get() = CallLinkSplit.split(callLink)
+
+    /** Среди ссылок есть домен не VK/OK/Телемост - ядро её не обслужит. */
     val callLinkForeign: Boolean
-        get() = ProviderOrigin.isForeignLink(callLink)
+        get() = callLinks.any(ProviderOrigin::isForeignLink)
 
     /**
-     * Сервис реле - по домену ссылки, которая будет сохранена (вложенной или введённой).
-     * Голый код звонка - VK: все ссылки до поддержки OK были VK.
+     * Сервис реле - по домену первой ссылки (вложенной или введённой); остальные
+     * ссылки раскладываются по своим сервисам. Голый код звонка - VK: все ссылки до
+     * поддержки OK были VK.
      */
     val providerOrigin: String
-        get() = ProviderOrigin.fromLink(callLink) ?: ProviderOrigin.VK
+        get() = callLinks.firstOrNull()?.let(ProviderOrigin::fromLink) ?: ProviderOrigin.VK
 
     val canConfirm: Boolean
         get() = link != null && !saving && !saved &&
@@ -85,7 +91,7 @@ class ImportViewModel(
                 _uiState.value = ImportUiState(
                     link = link,
                     serverName = link.name.ifBlank { link.peer.substringBefore(':') },
-                    callLink = link.callLink.trim(),
+                    callLink = link.allCallLinks.joinToString("\n"),
                     duplicateAddress = servers.any {
                         it.client.serverAddress.equals(link.peer, ignoreCase = true)
                     },
@@ -164,7 +170,7 @@ class ImportViewModel(
                 dnsMode = link.dnsMode.takeIf { it in DnsMode.VALUES } ?: DnsMode.AUTO,
                 customDns = DnsList.normalize(link.dnsServers),
                 localPort = link.listen.takeIf(HostPort::isValid) ?: ClientConfig.DEFAULT_LOCAL_PORT
-            ).withCallLinks(st.providerOrigin, listOf(st.callLink)),
+            ).withCallLinksByDomain(st.callLinks, st.providerOrigin),
             opts = ServerOpts(
                 obfProfile = link.obfProfile.ifBlank { ObfProfile.NONE },
                 obfKey = link.obfKey,

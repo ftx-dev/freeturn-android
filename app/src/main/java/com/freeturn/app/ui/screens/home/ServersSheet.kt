@@ -5,6 +5,10 @@
 
 package com.freeturn.app.ui.screens.home
 
+import androidx.compose.runtime.LaunchedEffect
+import android.view.WindowManager
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -22,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -368,11 +371,15 @@ private fun CallLinkDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(stringResource(R.string.call_link_label)) },
         text = {
-            Column(
-                Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
+            DialogResizesForKeyboard()
+            // Без фиксированного потолка: окно сжимается над клавиатурой, список прокручивается.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(R.string.call_link_multi_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Spacing.sm)
+                )
                 VkLinksEditor(
                     links = editLinks,
                     mode = editMode,
@@ -400,6 +407,20 @@ private fun CallLinkDialog(
             TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
+}
+
+/**
+ * Окно диалога сжимается над клавиатурой, а не уходит под неё: без этого поле ввода
+ * ссылки оказывалось закрыто клавиатурой.
+ */
+@Composable
+private fun DialogResizesForKeyboard() {
+    val view = LocalView.current
+    LaunchedEffect(view) {
+        @Suppress("DEPRECATION") // SOFT_INPUT_ADJUST_RESIZE - единственный способ для окна диалога
+        (view.parent as? DialogWindowProvider)?.window
+            ?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    }
 }
 
 const val VK_ACCOUNT_ROW_TAG = "vkAccountRow"

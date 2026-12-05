@@ -5,6 +5,7 @@
 
 package com.freeturn.app.ui.screens.vkauth
 
+import androidx.annotation.StringRes
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -120,10 +121,13 @@ fun VkAccountSheet(
     profile: VkAccountProfile,
     proxyBusy: Boolean,
     onSignInWeb: () -> Unit,
-    onManualCookies: () -> Unit,
+    onManualCookies: (() -> Unit)?,
     onClearSession: () -> Unit,
-    onGenerateLink: () -> Unit,
+    onGenerateLink: (() -> Unit)?,
     onDismiss: () -> Unit,
+    text: AccountSheetText = AccountSheetText.VK,
+    /** Пояснение под статусом, например «вход через аккаунт VK». */
+    note: String? = null,
 ) {
     val context = LocalContext.current
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
@@ -183,7 +187,7 @@ fun VkAccountSheet(
 
             Text(
                 text = if (sessionActive && profile.displayName.isNotBlank()) profile.displayName
-                else stringResource(R.string.vk_account_title),
+                else stringResource(text.title),
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center
             )
@@ -199,8 +203,17 @@ fun VkAccountSheet(
 
             VkSessionStatusPill(active = sessionActive)
 
+            if (sessionActive && note != null) {
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
+            }
+
             Text(
-                text = stringResource(R.string.vk_account_explanation),
+                text = stringResource(text.explanation),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -224,9 +237,9 @@ fun VkAccountSheet(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(Spacing.sm))
-                    Text(stringResource(R.string.vk_account_sign_in))
+                    Text(stringResource(text.signIn))
                 }
-                TextButton(
+                if (onManualCookies != null) TextButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -237,59 +250,47 @@ fun VkAccountSheet(
                     Text(stringResource(R.string.vk_auth_manual_action))
                 }
             } else {
-                SettingsGroup {
-                    Surface(
-                        shape = settingsItemShape(0, 4),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                // Пункты по наличию действий: у OK нет ручных кук и генерации ссылки.
+                val items = buildList<@Composable (shape: androidx.compose.ui.graphics.Shape) -> Unit> {
+                    add { shape -> SheetRow(shape) {
                         SettingsEntryRow(
                             iconRes = R.drawable.refresh_24px,
-                            title = stringResource(R.string.vk_account_relogin),
-                            subtitle = stringResource(R.string.vk_account_relogin_desc),
+                            title = stringResource(text.relogin),
+                            subtitle = stringResource(text.reloginDesc),
                             onClick = onSignInWeb
                         )
-                    }
-                    Surface(
-                        shape = settingsItemShape(1, 4),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    } }
+                    if (onManualCookies != null) add { shape -> SheetRow(shape) {
                         SettingsEntryRow(
                             iconRes = R.drawable.code_24px,
                             title = stringResource(R.string.vk_auth_manual_action),
                             subtitle = stringResource(R.string.vk_auth_manual_desc),
                             onClick = onManualCookies
                         )
-                    }
-                    Surface(
-                        shape = settingsItemShape(2, 4),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    } }
+                    if (onGenerateLink != null) add { shape -> SheetRow(shape) {
                         SettingsEntryRow(
                             iconRes = R.drawable.wand_24px,
                             title = stringResource(R.string.vk_generate_link),
                             subtitle = stringResource(R.string.vk_generate_link_desc),
                             onClick = onGenerateLink
                         )
-                    }
-                    Surface(
-                        shape = settingsItemShape(3, 4),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    } }
+                    add { shape -> SheetRow(shape) {
                         SettingsEntryRow(
                             iconRes = R.drawable.person_remove_24px,
                             title = stringResource(R.string.vk_account_logout),
-                            subtitle = stringResource(R.string.vk_account_logout_desc),
+                            subtitle = stringResource(text.logoutDesc),
                             trailingRes = null,
                             iconContainer = MaterialTheme.colorScheme.errorContainer,
                             iconTint = MaterialTheme.colorScheme.onErrorContainer,
                             titleColorOverride = MaterialTheme.colorScheme.error,
                             onClick = { showLogoutConfirm = true }
                         )
-                    }
+                    } }
+                }
+                SettingsGroup {
+                    items.forEachIndexed { i, item -> item(settingsItemShape(i, items.size)) }
                 }
             }
         }
@@ -332,6 +333,37 @@ fun VkAccountSheet(
             }
         )
     }
+}
+
+/** Тексты листа аккаунта: один лист на VK и OK. */
+data class AccountSheetText(
+    @StringRes val title: Int,
+    @StringRes val explanation: Int,
+    @StringRes val signIn: Int,
+    @StringRes val relogin: Int,
+    @StringRes val reloginDesc: Int,
+    @StringRes val logoutDesc: Int,
+) {
+    companion object {
+        val VK = AccountSheetText(
+            R.string.vk_account_title, R.string.vk_account_explanation, R.string.vk_account_sign_in,
+            R.string.vk_account_relogin, R.string.vk_account_relogin_desc, R.string.vk_account_logout_desc
+        )
+        val OK = AccountSheetText(
+            R.string.ok_account_title, R.string.ok_account_explanation, R.string.ok_account_sign_in,
+            R.string.vk_account_relogin, R.string.ok_account_relogin_desc, R.string.ok_account_logout_desc
+        )
+    }
+}
+
+@Composable
+private fun SheetRow(shape: androidx.compose.ui.graphics.Shape, content: @Composable () -> Unit) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+        content = content
+    )
 }
 
 @Composable

@@ -142,3 +142,15 @@ object SplitTunnelMode {
     const val EXCLUDE = "exclude"
     val VALUES = listOf(ALL, INCLUDE, EXCLUDE)
 }
+
+/**
+ * Режим потока встречи Телемоста (ядро: vk.telemostPerf). Чем быстрее, тем больше
+ * лишнего трафика тратится на потери SFU: fast шлёт каждый кадр дважды.
+ */
+object TelemostPerf {
+    const val ECO = "eco"
+    const val BALANCED = "balanced"
+    const val FAST = "fast"
+    /** По порядку ползунка. */
+    val VALUES = listOf(ECO, BALANCED, FAST)
+}
